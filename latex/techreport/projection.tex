@@ -1,0 +1,31 @@
+\clearpage
+\section{FPGA evaluation and signoff criteria}
+The first acceptance criterion is a reproducible result at the chip pins. The serial board design accepts descriptors and data at 115200 baud using a 25 MHz clock. A loader assembles eight words per entry and releases the compute core after the last entry. The 64 KiB staging memory holds 8,192 descriptor bytes, one count byte and 57,343 image bytes. Control reset preserves memory. The board refuses peer commands without an attached peer.
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}[chip]
+\node[unit] (u) at (0,0) {UART\\RX and TX};
+\node[unit] (mem) at (4.8,0) {Staging RAM\\64 KiB};
+\node[dark] (core) at (10.3,0) {OpenNPU\\Compute top};
+\node[unit] (ctrl) at (4.8,-1.7) {Descriptor loader\\and status};
+\draw[bus] (u)--(mem);
+\draw[bus] (mem)--node[tag,above]{Byte DMA}(core);
+\draw[flow] (mem)--(ctrl);
+\draw[bus] (ctrl.west)-|(u.south);
+\draw[flow] (ctrl.east)-|node[tag,pos=.28,above]{Commands}(core.south);
+\end{tikzpicture}
+\caption{The serial board fixture has no external memory dependency. A signed multiply returned $-6$. A malformed command produced error status \texttt{E1}. The next valid submission returned 42.}
+\end{figure}
+
+\subsection{Three evaluation platforms}
+\textbf{AMD VPK180.} The VP1802 kit provides LPDDR4 and high-speed transceivers~\citep{amd}. The first measurements should establish clock margin for the MAC feedback path, then verify adjacent peer links with repeated payloads and sustained backpressure.
+
+\textbf{Altera Agilex 7 M-Series.} The HBM2e kit provides 32 GB of in-package memory~\citep{altera}. The proposed adapter must preserve the window mapping and byte masks. Sequential and strided access patterns should be measured separately to identify bank conflicts and channel imbalance.
+
+\textbf{Synopsys HAPS-200.} The multi-FPGA platform supports larger partitions~\citep{haps}. Natural boundaries fall at chip peer ports and the rack switch. Each partition must preserve frame order and backpressure. Record the additional cycles introduced by each inter-FPGA crossing.
+
+\subsection{Physical verification boundary}
+All reported functional results come from clocking digital RTL. The serial, external-memory and transaction endpoints are distinct integration tops. Each target still needs pin assignments, reset synchronization, memory and transceiver adapters, placement, routing and timing analysis. Board acceptance requires a programmed device, a captured clock rate, readback of known results and observed error recovery. Power and ASIC area require separate measurements.
+
+\bibliographystyle{plainnat}
+\bibliography{references}

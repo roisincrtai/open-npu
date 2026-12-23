@@ -1,0 +1,41 @@
+\clearpage
+\section{PCIe endpoints and the rack switch}
+The local endpoint and the rack switch serve different address spaces. The endpoint exposes command staging and exchange memory. The switch connects independent roots using a restricted posted-write protocol. A request enters the digital boundary as decoded transaction words. Configuration space, link replay and physical signaling lie outside both blocks.
+
+\subsection{Endpoint and completion path}
+The endpoint accepts aligned one-word memory requests with a three-word header. A write to the doorbell consumes eight freshly staged descriptor words. A flag on the doorbell seals the last entry. Once sealed, the endpoint gives the chip exclusive access to exchange RAM until the queue retires. One outstanding read retains the requester ID, tag, status and payload through completion backpressure.
+
+\begin{table}[h]\centering\small
+\begin{tabularx}{\linewidth}{@{}llX@{}}
+\toprule
+BAR byte offset & Access & Function\\
+\midrule
+\texttt{00000--0000c} & R or W & Signature, status, cycle counter and write-one reset.\\
+\texttt{00010--00018} & R & External bytes, arithmetic steps and stalls.\\
+\texttt{00020--0003c} & W & Eight command fields, one per aligned word.\\
+\texttt{00040} & W & Commit descriptor and optionally seal the queue.\\
+\texttt{20000--3ffff} & R or W & Four-bank exchange memory.\\
+\bottomrule
+\end{tabularx}
+\caption{The endpoint assumes a 256 KiB aperture at \texttt{0x80000000}. A malformed read returns an unsupported-request completion. Invalid accesses latch an error until reset.}
+\end{table}
+
+\subsection{One switch for up to eight roots}
+Each root has a dedicated port on \texttt{open-switch}. A non-transparent bridge isolates peer memory windows~\citep{ntb}. The ingress accepts a three-word Memory Write header and two payload words. It checks the requester, byte enables, aperture, frame IDs and peer partition. For destination server $s$ and chip $p$, the switch translates the address as follows.
+\[
+ \mathtt{0x80000000}+2^{16}s+2^{12}p
+ \ \longrightarrow\ \mathtt{0x90000000}+2^{12}p .
+\]
+\begin{figure}[h]\centering
+\begin{tikzpicture}[chip,unit/.append style={minimum width=2.75cm}]
+\node[unit] (a) at (0,0) {16 requests\\per node};
+\node[unit] (b) at (3.7,0) {Ingress grant\\and translation};
+\node[dark] (c) at (7.4,0) {$8\times8$ crossbar};
+\node[unit] (d) at (11.1,0) {Mailbox\\acceptance};
+\draw[flow] (a)--(b); \draw[flow] (b)--(c); \draw[flow] (c)--(d);
+\draw[signal] (d.south)--++(0,-.5)-|node[tag,pos=.25,below]{Advance priority on acceptance}(b.south);
+\end{tikzpicture}
+\caption{One path through the rack. Each egress independently selects a source and checks the addressed mailbox's ready bit. Different egresses can accept writes concurrently.}
+\end{figure}
+
+At maximum width, each of 128 chips has 112 remote targets. All 14,336 directed routes passed, and six malformed variants per route were rejected. A separate seven-to-one test checked round-robin service under stalls. In a contended two-node run 16 senders delivered 192 ordered frames over 525 transaction ticks. These ticks describe arbitration and backpressure. They do not predict PCIe link latency.

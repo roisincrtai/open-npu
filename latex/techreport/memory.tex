@@ -1,0 +1,30 @@
+\clearpage
+\section{Local storage and external memory}
+The compute scratchpad contains 32,768 words of 32 bits. Address bits 16--2 select a word and bits 1--0 select a byte. A byte store merges the new lane into the old word. A full-word store replaces all four lanes. The tensor array, packed dot unit and wide arithmetic unit share the read address and writeback multiplexer. Only the active command can write.
+
+\subsection{Memory interfaces}
+The scratchpad uses a combinational read. An implementation with synchronous block RAM needs a read pipeline and matching control delays. The separate PCIe exchange memory already uses synchronous reads. It stripes consecutive 32-bit words across four banks, each containing 8,192 rows. Four byte enables per bank allow partial writes.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[chip]
+\node[unit] (dma) at (0,0) {Byte DMA\\Address, data};
+\node[dark] (arb) at (5,0) {Burst controller\\Cursor, bytes left};
+\node[unit] (bar) at (10,0) {PCIe BAR\\32-bit words};
+\draw[bus] (dma)--(arb); \draw[bus] (bar)--(arb);
+\foreach \i in {0,...,3}{
+\node[unit,minimum width=2.7cm] (bank\i) at (.2+3.2*\i,-2.25) {Bank \i\\$8192\times32$};
+\draw[bus] (arb.south) ++(-1.05+.7*\i,0) -- ++(0,-.27) -- (bank\i.north);}
+\node[tag,below] at (5,-2.95) {Row [16:4]\qquad Bank [3:2]\qquad Byte [1:0]};
+\end{tikzpicture}
+\caption{The 128 KiB exchange memory and the 128 KiB compute scratchpad are distinct. BAR setup and chip DMA take turns owning the exchange banks.}
+\end{figure}
+
+An accepted burst latches the base, direction and byte count. Writes consume a byte per accepted edge. Reads issue a synchronous bank fetch and retain the word while the consumer takes its remaining bytes. Backpressure holds the cursor. The controller rejects zero-length bursts and any range extending beyond byte 131,071. Control reset leaves stored bytes intact.
+
+\subsection{External memory window}
+The evaluation interface supplies a 38-bit byte address, a 64-bit payload and eight write strobes. The DMA engine translates a 32-bit offset $o$ through a stable window base $B$. Before the first request it checks $B+o+L\le C$ at extended width, where $L$ is the byte length and $C$ is the aligned capacity. A single outstanding beat simplifies ordering. The interface holds requests until acceptance and waits for each response, including the final write acknowledgement.
+
+For a transfer beginning at $p=B+o$, the number of aligned beats is $\lceil((p\bmod 8)+L)/8\rceil$. A four-byte result starting at lane seven therefore generates two writes with masks \texttt{80} and \texttt{07} in hexadecimal. The remaining bytes retain their previous values.
+
+\result{Boundary checks}{The RTL transferred operands and results across beat boundaries near the ends of 12 and 32 GiB windows and 80 and 160 GB windows. Tests delayed handshakes, injected a response error and rejected an out-of-range request. These checks cover addressing and flow control. DRAM scheduling, refresh, calibration and electrical signaling remain external.}

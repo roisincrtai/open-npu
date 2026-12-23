@@ -1,0 +1,48 @@
+\clearpage
+\section{Command store and issue logic}
+The chip accepts a complete descriptor on each rising edge with both valid and ready asserted. Eight banks each hold 256 words of 32 bits. A common write address selects one row across all banks. The 8 KiB store presents an entire command on a common read index.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[chip,x=1.72cm]
+\foreach \i/\field in {0/Opcode,1/Dest.,2/Source A,3/Source B,4/$M$,5/$N$,6/$K$,7/Shift}{
+\filldraw[draw=RuleGrey,fill=MistBlue] (\i,0) rectangle ++(.98,-2.1);
+\node at (\i+.49,.36) {\field};
+\foreach \y in {-.42,-.84,-1.26,-1.68}{\draw[RuleGrey] (\i,\y)--++(.98,0);}
+\fill[OceanBlue] (\i,-.84) rectangle ++(.98,-.42);
+\node[tag] at (\i+.49,-2.45) {32 bits};}
+\node[anchor=east,tag] at (-.04,-.2) {0};
+\node[anchor=east,tag] at (-.04,-1.05) {Index};
+\node[anchor=east,tag] at (-.04,-1.9) {255};
+\end{tikzpicture}
+\caption{All eight words of the selected row share one index. Each vertical column is a bank. The field order is fixed across all nine commands.}
+\end{figure}
+
+\subsection{Sealing, launch and retirement}
+Reset clears the entry count, fault latch and seal. While the store is open the compute core remains in reset. The last accepted command seals the store. The active row stays stable through completion. An opcode outside 1--9, zero $M$, a shift greater than 31 or a nonfinal 256th entry latches a fault and prevents execution.
+
+The RV32 core controls issue~\citep{rv}. A full-word store to address zero pulses the doorbell. The return data path supplies the idle bit, sampled at address four. With head index $h$ and sealed count $C$, the queue generates
+\[
+  \mathrm{launch}=\mathrm{doorbell}\land\neg\mathrm{busy}\land(h\ne C).
+\]
+Launch sets busy. On the final active edge of a command the sequencer asserts done, clears busy through the queue and advances $h$ once. The full-width comparison handles the terminal index 256 even though the row address has only eight bits.
+
+\begin{table}[h]\centering\small
+\begin{tabularx}{\linewidth}{@{}llXr@{}}
+\toprule
+Opcode & Unit & Effect & Active cycles\\
+\midrule
+1 LOAD & Byte interface & External bytes to local storage & $M$\\
+2 STORE & Byte interface & Local bytes to external storage & $M$\\
+3 GEMM & Tensor array & $M\times K$ by $K\times N$ into INT32 & $T(65+17K)$\\
+4 ADD & Vector lane & Add one bias per column & $2MN$\\
+5 REQUANT & Requantizer & Shift and saturate words to bytes & $M$\\
+6 DOT & Packed lane & Reduce pairs of 32-bit words & $2M+2$\\
+7 / 8 SEND / RECEIVE & Peer DMA & Transfer a multiple of four bytes & $M$\\
+9 WDOT & Wide lane & Reduce pairs of 64-bit slots & $5M+2$\\
+\bottomrule
+\end{tabularx}
+\caption{The number of output tiles is $T=\lceil M/8\rceil\lceil N/8\rceil$. Active cycles exclude launch, polling and stalls.}
+\end{table}
+
+\result{Address protection}{The ingress guard checks dimensions, reserved fields, alignment, memory spans and overlap before truncating local addresses to 17 bits. ADD can update its first operand in place. The memory adapter enforces its external aperture.}

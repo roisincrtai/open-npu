@@ -1,0 +1,43 @@
+\clearpage
+\section{Throughput limits and physical design targets}
+An array of side $D$ needs $2D$ operand bytes to update $D^2$ INT8 accumulators. The reference array accepts one byte per edge. A design issuing an outer product every edge would require 16 bytes per cycle at $D=8$ and 128 bytes at $D=64$. A double buffer can hide gather latency only if the memory ports sustain the required rate.
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}[chip,x=.1cm,y=.06cm]
+\foreach \x in {0,32,64,96,128}{
+\draw[RuleGrey] (\x,0)--(\x,70);
+\node[tag,below] at (\x,0) {\x};}
+\foreach \y in {0,16,32,48,64}{
+\draw[RuleGrey] (0,\y)--(128,\y);
+\node[tag,left] at (0,\y) {\y};}
+\draw[AtlanticBlue,thick] (0,0)--(128,0);
+\draw[AtlanticBlue,thick] (0,0)--(0,70);
+\draw[OceanBlue,line width=1.5pt] plot[domain=0:128,samples=60] (\x,{64*\x/(65+17*\x)});
+\draw[AtlanticBlue,line width=1.5pt] plot[domain=0:128,samples=60] (\x,{64*\x/(65+\x)});
+\node[tag,above] at (96,41) {One step per cycle};
+\node[tag,above] at (94,5) {Single-byte gather};
+\node[tag,below] at (64,-7) {Reduction length $K$};
+\node[tag,rotate=90] at (-10,35) {Useful MACs per cycle};
+\end{tikzpicture}
+\caption{A full $8\times8$ tile with the same 65 clear and drain edges in each case. At $K=128$, a hypothetical 16-byte operand feed and overlapped accumulation would raise throughput from 3.66 to 42.45 MACs per cycle.}
+\end{figure}
+
+\subsection{Local capacity and reuse}
+A cold $M\times K$ by $K\times N$ INT8 product with INT32 outputs consumes $D_{\rm bytes}=MK+KN+4MN$ bytes, assuming each input is loaded once. At $M=64$, $K=480$, $N=128$, this is 124,928 bytes. The remaining 6,144 bytes cannot hold a second copy of either input. Sustained overlap would require a smaller working tile, a larger scratchpad or separate streaming buffers.
+
+\subsection{A larger floating-point design}
+Consider a proposed configuration with 208 clusters and 2,048 BF16 fused multiply-add units per cluster. If each unit sustains one update per cycle, counting two operations per update gives $2(208)(2048)f$ FLOP/s at frequency $f$. The reference chip has one wide lane. This scenario requires new arithmetic replication, operand routing and memory interfaces.
+
+\begin{table}[h]\centering\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Scenario & Cycle budget & Peak per chip & Local HBM & Four chips\\
+\midrule
+7 nm at 0.8 GHz & 1,250 ps & 681.57 TFLOP/s & 2.0 TB/s & 2.73 PFLOP/s\\
+4 nm at 1.2 GHz & 833 ps & 1,022.36 TFLOP/s & 3.2 TB/s & 4.09 PFLOP/s\\
+\bottomrule
+\end{tabular}
+\caption{Design ceilings under assumed clock and bandwidth budgets. Four-chip figures sum independent peaks and exclude communication. No timing or power closure has been established.}
+\end{table}
+
+\result{Bandwidth bound}{A single row times a $4096\times4096$ BF16 matrix with FP32 output performs just under one operation per byte on a cold fetch. The two bandwidth budgets limit that shape to approximately 2.0 and 3.2 TFLOP/s. Higher arithmetic throughput requires reuse across rows.}

@@ -9,6 +9,8 @@ We launched this project to challenge the rise of an **AI oligarchy** dominated 
 
 Within a node, [open-link](open-link/README.md) connects up to 16 NPUs in a switchless full mesh with digital SerDes pairs. One PCIe [open-switch](open-switch/README.md) connects 2–8 nodes in a rack. The [hardware source map](rtl/README.md) covers the processor, arithmetic units and interconnect. FPGA and ASIC verification remain pending.
 
+[Read the technical report (PDF)](latex/techreport/OpenNPU.pdf)
+
 The [non-commercial licenses](LICENSE.md) make this release source-available.
 
 ## Build and verify

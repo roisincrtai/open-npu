@@ -1,0 +1,63 @@
+\documentclass[10pt,letterpaper,onecolumn]{article}
+\input{preamble}
+\title{OpenNPU Microarchitecture and Interconnect}
+\author{OpenNPU contributors}
+\newcommand{\AuthorNames}{OpenNPU contributors}
+\newcommand{\Affiliations}{Chip architecture \enspace$\cdot$\enspace Version 3.0}
+\newcommand{\RunningTitle}{OpenNPU \enspace / \enspace Microarchitecture and interconnect}
+\newcommand{\RunningAuthors}{Technical report \enspace 3.0}
+\newcommand{\GitHubURL}{https://github.com/roisincrtai/open-npu/tree/v3.0/rtl}
+\newcommand{\CheckpointURL}{https://github.com/roisincrtai/open-npu/blob/v3.0/rtl/core/npu_soc.sv}
+\renewcommand{\resource}[3]{\ifstrequal{#2}{github}{\href{#1}{Chip RTL}}{\href{#1}{Datapath RTL}}}
+\newcommand{\result}[2]{\begin{tcolorbox}[colback=MistBlue,colframe=MistBlue,arc=5pt,boxrule=0pt,left=9pt,right=9pt,top=6pt,bottom=6pt]
+\textbf{\color{AtlanticBlue}#1}\quad #2\end{tcolorbox}}
+\tikzset{
+ chip/.style={every node/.style={font=\small\sffamily,align=center},line cap=round},
+ unit/.style={draw=OceanBlue,rounded corners=3pt,fill=MistBlue,minimum height=1.02cm,minimum width=3cm},
+ dark/.style={unit,fill=AtlanticBlue,text=white,draw=AtlanticBlue},
+ flow/.style={-{Stealth[length=2mm]},thick,AtlanticBlue},
+ bus/.style={{Stealth[length=2mm]}-{Stealth[length=2mm]},thick,OceanBlue},
+ signal/.style={flow,dashed,SlateGrey},
+ tag/.style={font=\footnotesize\sffamily,text=SlateGrey}}
+\begin{document}
+\begin{abstract}
+OpenNPU uses a dedicated $8\times8$ tensor array with signed INT8 operands and 64 local INT32 accumulators. A separate RISC-V CPU controls command issue. The array reuses each operand eight times, but its single-byte input path takes 16 cycles to gather one outer product. We derive the resulting utilization limit, identify the storage ports needed to raise it and examine how the cost grows with array size. Direct SerDes pairs form a full mesh within each node. A single multi-host PCIe switch connects nodes in a rack. Cycle counts describe the digital RTL. Silicon frequency, power and physical link rates remain open.
+\end{abstract}
+
+\section{Chip organization}
+The compute core has two distinct instruction paths. The RV32 control core fetches scalar instructions from a local ROM. The tensor sequencer decodes fixed-width commands from a separate store. Operand bytes travel directly from the scratchpad to the array. Partial sums stay in the array until the reduction completes.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[chip]
+\node[unit] (cpu) at (0,0) {RV32 control CPU\\Instruction ROM};
+\node[unit] (q) at (5.25,0) {Queue control\\Busy flag and index};
+\node[unit] (cmd) at (10.5,0) {Command store\\$256\times256$ bits};
+\node[unit] (seq) at (5.25,-2) {Command sequencers\\Address generators};
+\node[unit] (ram) at (5.25,-4.05) {Scratchpad\\128 KiB};
+\node[dark] (mac) at (0,-4.05) {Tensor array\\$8\times8$ MACs};
+\node[dark] (vec) at (10.5,-4.05) {Vector datapath\\Add and requantize};
+\draw[bus] (cpu)--node[tag,above]{Start / idle}(q);
+\draw[flow] (q)--node[tag,above]{Index}(cmd);
+\draw[bus] (q)--node[tag,right]{Launch / done}(seq);
+\draw[flow] (cmd)|-node[tag,pos=.75,above]{Descriptor}(seq);
+\draw[signal] (seq.south)--node[tag,right]{Read / write}(ram.north);
+\draw[signal] (seq.west)-|node[tag,pos=.28,above]{Clear, load, step}(mac.north);
+\draw[signal] (seq.south east)++(-.22,0) -- ++(0,-.32) -| (vec.north);
+\draw[bus] (mac)--node[tag,above]{INT8 / INT32}(ram);
+\draw[bus] (ram)--node[tag,above]{INT32 / INT8}(vec);
+\end{tikzpicture}
+\caption{Compute hierarchy. Dashed arrows carry sequencer controls. The CPU exchanges start and status signals with the queue. The diagram follows GEMM through vector postprocessing. Sections 4--6 detail the memory interfaces, additional arithmetic lanes and peer transfers.}
+\end{figure}
+
+\subsection{Integration boundary}
+Two additional engines share the scratchpad. A packed integer lane reduces low-precision vectors. A wide lane performs floating-point fused multiply-add or 64-bit integer accumulation. One full-duplex peer interface connects to the byte transfer path. A separate rack switch routes PCIe writes between independent roots. The reference topology has a single compute tile per chip. Replicating tiles requires a wider memory system and additional routing.
+\input{control}
+\input{compute}
+\input{memory}
+\input{arithmetic}
+\input{fabric}
+\input{switch}
+\input{scaling}
+\input{projection}
+\end{document}

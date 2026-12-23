@@ -1,0 +1,45 @@
+\clearpage
+\section{Precision and accumulation}
+Three arithmetic paths share local memory. The $8\times8$ array always multiplies signed bytes. A separate packed lane instantiates one integer format at build time. The wide lane selects its mode per command. A packed or wide reduction writes one 64-bit result in two consecutive word stores.
+
+\begin{table}[h]\centering\small
+\begin{tabularx}{\linewidth}{@{}llrX@{}}
+\toprule
+Path & Format & Elements per input slot & Representation and result\\
+\midrule
+DOT & Binary & 32 & A zero bit denotes $-1$ and a set bit denotes $+1$.\\
+DOT & Ternary & 5 & Radix-three digits represent $-1,0,+1$. Codes above 242 trap.\\
+DOT & INT3 & 10 & Ten signed fields with two reserved zero bits.\\
+DOT & INT4, 8, 16, 32 & 8, 4, 2, 1 & Two's complement, least significant field first.\\
+WDOT & FP16, BF16 & 1 & E5M10 or E8M7 operands with FP32 accumulation.\\
+WDOT & TF32, FP32 & 1 & E8M10 or E8M23 operands with FP32 accumulation.\\
+WDOT & FP64 & 1 & E11M52 operands with FP64 accumulation.\\
+WDOT & INT64 & 1 & Product and sum reduced modulo $2^{64}$.\\
+\bottomrule
+\end{tabularx}
+\caption{DOT slots are 32 bits and accumulate modulo $2^{64}$. WDOT slots are 64 bits. Narrow values occupy the low bits. TF32 operands are rounded from FP32. Floating-point widths follow the published formats~\citep{formats}.}
+\end{table}
+
+\subsection{Wide fused datapath}
+Each iteration consumes two words for the left operand, two for the right and one accumulation edge. Input decoding restores the implicit leading bit and normalizes subnormals. An internal exponent bias of 4096 spans the product range. The multiplier splits each 53-bit significand at bit 32, forming the exact product from four partial products.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[chip,unit/.append style={minimum width=2.7cm}]
+\node[unit] (in) at (0,0) {Unpack\\Normalize};
+\node[unit] (mul) at (3.7,0) {$53\times53$\\Multiply};
+\node[unit] (align) at (7.4,0) {Align\\Sticky bit};
+\node[unit] (add) at (11.1,0) {128-bit sum\\or difference};
+\node[unit] (round) at (11.1,-1.7) {Normalize\\Round once};
+\node[dark] (sum) at (7.4,-1.7) {Accumulator};
+\draw[flow] (in)--(mul); \draw[flow] (mul)--(align); \draw[flow] (align)--(add);
+\draw[flow] (add)--(round); \draw[flow] (round)--(sum);
+\draw[flow] (sum)--(align);
+\draw[flow] (sum.west)--node[tag,above]{Two 32-bit writes}(2.5,-1.7);
+\end{tikzpicture}
+\caption{Data dependencies of the fused lane. The blocks along the arithmetic path are combinational. The long feedback path is a timing risk for FPGA mapping.}
+\end{figure}
+
+The exact product has its binary point at bit 104. Shifting it left 16 positions before aligning the accumulator protects low bits during cancellation. The alignment shifter combines discarded bits into a sticky bit. Magnitude addition or subtraction precedes leading-zero detection and a single round to nearest, ties to even. The output supports gradual underflow, signed zero, infinity and canonical quiet NaN. Exception flags are absent.
+
+\result{Cancellation}{An FP64 test exposed premature loss of the low product bit. Preserving it through alignment changed the result from \texttt{f04e6e61d50c23a8} to the reference \texttt{f04e6e61d50c23ac}. The corrected lane passed 65,536 randomized triples per mode plus directed boundary tests.}

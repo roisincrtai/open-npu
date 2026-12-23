@@ -1,0 +1,57 @@
+\clearpage
+\section{Output-stationary tensor array}
+Each row contains eight multiply-accumulate (MAC) lanes. A lane holds two 8-bit operand registers and one 32-bit accumulator. Row and column enables write the operand registers independently. A common step updates all 64 accumulators. The sum for one output stays in its lane for every reduction step, avoiding a scratchpad read and write per partial sum.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[chip]
+\begin{scope}[x=.5cm,y=.5cm]
+\foreach \i in {0,...,7}{
+\draw[RuleGrey,thick] (-1,-\i)--(7.4,-\i);
+\draw[RuleGrey,thick] (\i,1)--(\i,-7.4);}
+\draw[OceanBlue,very thick] (-1,-3)--(7.4,-3);
+\draw[OceanBlue,very thick] (5,1)--(5,-7.4);
+\foreach \i in {0,...,7}{
+\foreach \j in {0,...,7}{
+\filldraw[fill=MistBlue,draw=OceanBlue,rounded corners=.5pt] (\i-.34,-\j-.34) rectangle ++(.68,.68);}}
+\fill[AtlanticBlue] (4.65,-3.35) rectangle ++(.7,.7);
+\node[left] at (-1,-3) {$A_{3t}$};
+\node[above] at (5,1) {$B_{t5}$};
+\end{scope}
+\node[unit,minimum width=1.5cm] (a) at (6,.1) {A\\8 bits};
+\node[unit,minimum width=1.5cm] (b) at (8.4,.1) {B\\8 bits};
+\node[circle,draw=OceanBlue,fill=MistBlue] (m) at (7.2,-1.55) {$\times$};
+\node[circle,draw=OceanBlue,fill=MistBlue] (s) at (9.6,-1.55) {$+$};
+\node[dark] (acc) at (9.6,-3.2) {Accumulator\\32 bits};
+\draw[flow] (a)--(m); \draw[flow] (b)--(m);
+\draw[flow] (m)--node[above,tag]{Product}(s);
+\draw[flow] (s)--(acc);
+\draw[flow] (acc.east) -- ++(.6,0) |- (s.east);
+\draw[flow] (acc.west)--node[tag,above]{Drain}(6,-3.2);
+\draw[densely dotted,SlateGrey] (2.7,-1.5)--(5.2,.6);
+\draw[densely dotted,SlateGrey] (2.7,-1.5)--(5.2,-3.7);
+\end{tikzpicture}
+\caption{Lane $(3,5)$ receives a row operand and a column operand. Each gathered byte feeds eight multipliers. Feedback retains the low 32 bits of the sum.}
+\end{figure}
+
+\subsection{Gather and reduction}
+For a tile at $(i,j)$, the first eight slots read $A_{i+r,t}$ from byte offset $a+(i+r)K+t$. The next eight read $B_{t,j+c}$ from $b+tN+j+c$. The sequencer supplies zero outside the active shape. At the next enabled edge each lane updates
+\[
+  S_{rc}\leftarrow \bigl(S_{rc} + \operatorname{int8}(A_{i+r,t})\operatorname{int8}(B_{t,j+c})\bigr)\bmod 2^{32}.
+\]
+The multiplier inputs use two's-complement sign extension. Clear takes priority over accumulation. After $K$ steps a pair of eight-way multiplexers selects the output row and column. The scan visits all 64 slots, suppressing writes beyond the requested matrix. A valid sum lands at $d+4((i+r)N+j+c)$.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[chip,x=.72cm]
+\foreach \x/\w/\col/\name in {0/1/SlateGrey/C,1/8/OceanBlue/Row bytes,9/8/AtlanticBlue/Column bytes,17/1/SlateGrey/M}{
+\fill[\col] (\x,0) rectangle ++(\w,.65);
+\node[text=white] at (\x+\w/2,.325) {\name};}
+\foreach \x in {0,1,9,17,18}{\draw[SlateGrey] (\x,0)--++(0,-.12) node[tag,below]{\x};}
+\draw[flow] (17.5,.75)--++(0,.35)-| (1.5,.75);
+\node[tag,above] at (9.5,1.1) {Repeat for each remaining reduction index};
+\end{tikzpicture}
+\caption{Enabled edges. C clears the tile once. M updates all lanes. The 64 drain edges follow the last M.}
+\end{figure}
+
+\result{Utilization}{One full tile delivers $64K$ useful MACs in $65+17K$ active cycles. For $K=128$ that is 8,192 MACs in 2,241 cycles, or 3.66 MACs per cycle. Even as $K$ grows, utilization approaches only $1/17$ of the arithmetic peak. The operand port sets that ceiling.}
