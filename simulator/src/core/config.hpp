@@ -33,7 +33,6 @@ struct Config {
         wire::name(id.model,option("NPU_MODEL","Micro-8x8"));
         if(pci<0x10f0 || pci>0x10ff) throw std::invalid_argument("experimental PCI device ID");
         if(lanes&(lanes-1)) throw std::invalid_argument("lane count");
-        if(driver && precision!="8") throw std::invalid_argument("PCI queue requires INT8");
         if(!driver && option("NPU_TRANSPORT","rtl")!="rtl") throw std::invalid_argument("transport");
     }
 };

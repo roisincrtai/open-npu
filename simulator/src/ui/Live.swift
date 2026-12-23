@@ -16,6 +16,8 @@ final class LiveDevices: ObservableObject {
     @Published var usage: [Int:UInt64] = [:]
     @Published var message = "Start the simulator to accept MacVM connections."
     @Published var active = false
+    @Published var building = false
+    @Published var artifact: Artifact?
     private var ready = Set<Int>()
     private var processes: [Process] = []
     private var generation = UUID()
@@ -29,19 +31,21 @@ final class LiveDevices: ObservableObject {
     func stop() {
         generation = UUID()
         for process in processes where process.isRunning { process.terminate() }
+        for process in processes { process.waitUntilExit() }
         processes.removeAll()
         ready.removeAll()
         pending.removeAll()
         online.removeAll()
         active = false
+        building = false
         message = "Stopped. PCI functions remain enumerated until the guest shuts down."
     }
     func reset() {
         jobs = [:]; cycles = 0; bytes = 0; steps = 0
         slotCycles = [:]; slotBytes = [:]; slotSteps = [:]; history = []
     }
-    func start(_ cfg: ClusterSettings, gb: Int) {
-        guard !active else { return }
+    func start(_ cfg: ClusterSettings, gb: Int, force: Bool = false) {
+        guard !active && !building else { return }
         let model = gb < 80 ? "tiny-\(gb)G" : cfg.model
         for id in [cfg.product,model] {
             guard id.range(of: "^[A-Za-z0-9_.-]{1,31}$", options: .regularExpression) != nil
@@ -49,6 +53,29 @@ final class LiveDevices: ObservableObject {
         }
         guard let pci = UInt16(cfg.pci, radix: 16), (0x10f0...0x10ff).contains(pci)
             else { message = "Choose a device ID between 10f0 and 10ff."; return }
+        let token = UUID()
+        generation = token
+        building = true
+        artifact = nil
+        message = "Preparing and checking the RTL artifact…"
+        Task {
+            do {
+                let built = try await Task.detached {
+                    try Artifact.prepare(cfg, gb: gb, model: model, force: force)
+                }.value
+                guard token == generation else { return }
+                building = false
+                artifact = built
+                launch(cfg, gb: gb, model: model, executable: built.executable)
+            } catch {
+                guard token == generation else { return }
+                building = false
+                message = "Build failed. " + error.localizedDescription
+            }
+        }
+    }
+
+    private func launch(_ cfg: ClusterSettings, gb: Int, model: String, executable: URL) {
         let folder = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Caches/ScriptableMacVM/Hardware")
         reset()
         usage = [:]
@@ -59,9 +86,10 @@ final class LiveDevices: ObservableObject {
                                                     attributes: [.posixPermissions: 0o700])
             for i in 0..<cfg.chips {
                 let process = Process(), pipe = Pipe()
-                process.executableURL = binaries.appendingPathComponent("npu-rtld")
+                process.executableURL = executable
                 process.arguments = [folder.appendingPathComponent("opennpu-\(i).sock").path,model,cfg.product]
                 var env = cfg.environment
+                env["NPU_MODEL"] = model
                 env["NPU_SLOT"] = String(i)
                 env["NPU_TRANSPORT"] = "pci"
                 env["NPU_HBM_GB"] = String(gb)
@@ -162,13 +190,13 @@ struct LivePanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Label(live.active ? "Simulator running on macOS" : "Simulator offline", systemImage: "circle.fill")
-                    .foregroundStyle(live.active ? Color.green : Color.secondary)
+                Label("Scriptable MacVM  /  opennpu-rtl", systemImage: "desktopcomputer")
+                if live.building { ProgressView().controlSize(.small) }
                 Spacer()
                 if !configuring { Button("Reset counters") { live.reset() } }
                 Button(live.active ? "Stop simulator" : "Start simulator") {
                     if live.active { live.stop() } else { live.start(settings,gb:gb) }
-                }.buttonStyle(.borderedProminent)
+                }.buttonStyle(.borderedProminent).disabled(live.building)
             }
             Divider()
             if configuring {
@@ -180,8 +208,7 @@ struct LivePanel: View {
                         Text("Model")
                         if gb < 80 { Text("tiny-\(gb)G").bold() }
                         else { TextField("Model", text:$settings.model) }
-                        Text("PCI 1af4")
-                        TextField("10f0", text:$settings.pci).frame(width: 65)
+                        DevicePicker(id: $settings.pci).frame(width: 150)
                     }.textFieldStyle(.roundedBorder)
                     HStack {
                         Stepper("Chips  \(settings.chips)",value:$settings.chips,in:1...16)
@@ -189,12 +216,27 @@ struct LivePanel: View {
                             ForEach([80,160,2,8],id:\.self) { Text($0 < 80 ? "\($0) GB · VM test" : "\($0) GB") }
                         }
                     }
-                    Text("INT8 · 8 × 8 RTL · 128 KiB scratchpad · PCI layout takes effect at VM boot.")
+                    HStack {
+                        Stepper("Cores  \(settings.cores)", value: $settings.cores, in: 1...32)
+                        Stepper("Contexts  \(settings.contexts)", value: $settings.contexts, in: 1...16)
+                        Picker("Packed bits", selection: $settings.precision) {
+                            ForEach(["1","1.58","4","8","16","32"], id: \.self) { Text($0) }
+                        }
+                    }
+                    HStack {
+                        Text("MHz")
+                        TextField("MHz", text: $settings.frequency)
+                        Text("Cap mW")
+                        TextField("Cap", text: $settings.cap)
+                        Text("Core mW")
+                        TextField("Power", text: $settings.active)
+                    }.textFieldStyle(.roundedBorder)
+                    Text("The PCI queue runs one INT8 8 × 8 tile at a time. Core count and power budget control the RTL issue rate. Contexts are configuration metadata. The packed lane runs separately at startup.")
                         .foregroundStyle(.secondary)
-                }.disabled(live.active)
+                }.disabled(live.active || live.building)
                 HStack {
                     Button("Save PCI layout for next boot") { live.configure(settings) }
-                    Text("Scriptable MacVM  /  opennpu-rtl").foregroundStyle(.secondary)
+                    Button("Rebuild and start") { live.start(settings, gb: gb, force: true) }.disabled(live.active || live.building)
                 }
             } else {
                 HStack(spacing: 18) {
@@ -220,6 +262,10 @@ struct LivePanel: View {
                 }
             }
             Text(live.message).font(.callout)
+            if let artifact = live.artifact, configuring {
+                Text(artifact.report).font(.system(.caption, design: .monospaced))
+                Text(artifact.executable.path).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+            }
             Spacer()
         }
     }

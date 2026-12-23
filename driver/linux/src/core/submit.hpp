@@ -11,9 +11,10 @@
 #endif
 
 namespace npu {
+inline thread_local int selected_device=-1;
 inline std::string device_path() {
     const char* index=std::getenv("OPENNPU_DEVICE");
-    std::string suffix=index ? index : "0";
+    std::string suffix=selected_device>=0 ? std::to_string(selected_device) : (index ? index : "0");
     if(suffix.empty() || suffix.size()>4 || suffix.find_first_not_of("0123456789")!=std::string::npos)
         throw std::invalid_argument("device index");
     return "/dev/opennpu"+suffix;

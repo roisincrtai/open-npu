@@ -5,6 +5,10 @@ struct ClusterSettings {
     var product = "OpenNPU", model = "Micro-8x8", pci = "10f0", precision = "8"
     var cores = 1, contexts = 1, servers = 2, chips = 2, lanes = 4
     var frequency = "100", cap = "2000", active = "250"
+    var isDefaultHardware: Bool {
+        chips == 4 && pci == "10f0" && cores == 1 && contexts == 1 && precision == "8"
+            && frequency == "100" && cap == "2000" && active == "250"
+    }
     var environment: [String:String] {
         ["NPU_PRODUCT":product,"NPU_MODEL":model,"NPU_PCI":pci,"NPU_PRECISION":precision,
          "NPU_CORES":String(cores),"NPU_THREADS":String(contexts),"NPU_SERVERS":String(servers),
@@ -20,7 +24,7 @@ struct ClusterPanel: View {
             GridRow {
                 field("Product ID", $settings.product)
                 field("Model ID", $settings.model)
-                field("PCI 1af4", $settings.pci)
+                DevicePicker(id: $settings.pci)
             }
             GridRow {
                 Stepper("Cores  \(settings.cores)", value: $settings.cores, in: 1...32)
@@ -64,6 +68,17 @@ struct Statistics: View {
                     }.padding(10).frame(maxWidth: .infinity, alignment: .leading)
                         .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 9))
                 }
+            }
+        }
+    }
+}
+
+struct DevicePicker: View {
+    @Binding var id: String
+    var body: some View {
+        Picker("PCI 1af4", selection: $id) {
+            ForEach(0x10f0...0x10ff, id: \.self) { value in
+                Text(String(value, radix: 16)).tag(String(value, radix: 16))
             }
         }
     }

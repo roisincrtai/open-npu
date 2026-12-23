@@ -16,9 +16,9 @@ model() {
     download "$base/model.safetensors" "$1.safetensors"
     echo "$4  $1.safetensors" | sha256sum -c -
     download "$base/tokenizer.json" "$1.json"
-    n=$(od -An -tu8 -N8 "$1.safetensors")
+    n=$(od -An -tu8 -N8 "$1.safetensors" | tr -d " ")
     test "$n" -lt 10000000
-    tail -c+9 "$1.safetensors" | head -c "$n" > "$1.header" || test "$?" -eq 141
+    dd if="$1.safetensors" of="$1.header" bs=1 skip=8 count="$n"
     jq -r 'to_entries[] | select(.key != "__metadata__") | [.key,.value.dtype,.value.data_offsets[],(.value.shape|length),.value.shape[]] | @tsv' "$1.header" > "$1.tsv"
     head -5 "$1.tsv"
     jq '.model.vocab | [.Hello,."Ġworld",."Ġis"]' "$1.json"

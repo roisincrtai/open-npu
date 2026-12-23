@@ -14,6 +14,9 @@ void Device::clock(const Queue& q,Memory& host,unsigned stall_period,std::ostrea
     validate(q,host.size());
     if (stall_period==1) throw std::invalid_argument("permanent stall");
     npu_soc dut{};
+#ifdef OPENNPU_PROFILE
+    chip_profile profile{};
+#endif
     dut.count=q.size();
     dut.reset=1;
     dut.eval();
@@ -24,6 +27,11 @@ void Device::clock(const Queue& q,Memory& host,unsigned stall_period,std::ostrea
     uint32_t presented=UINT32_MAX;
     for (;;) {
         dut.ready=!stall_period || cycles%stall_period!=0;
+#ifdef OPENNPU_PROFILE
+        profile.tick=cycles;
+        profile.eval();
+        dut.ready=dut.ready && profile.ready;
+#endif
         dut.eval();
         if (dut.finished) return;
         if (dut.trap) throw std::runtime_error("firmware trap");

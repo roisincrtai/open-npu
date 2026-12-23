@@ -9,4 +9,11 @@ build/npu-device: driver/linux/src/core/check.cpp driver/linux/src/core/submit.h
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) $< -o $@
 .PHONY: guest
-guest: driver build/npu-device
+guest: driver build/npu-device build/opennpu-stats
+.PHONY: opennpu-stats install-stats
+opennpu-stats: build/opennpu-stats
+build/opennpu-stats: tools/opennpu-stats/src/core/main.cpp driver/linux/include/opennpu.h
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -std=c++17 -Idriver/linux/include $< -o $@
+install-stats: build/opennpu-stats
+	install -Dm755 $< $(DESTDIR)/usr/local/bin/opennpu-stats

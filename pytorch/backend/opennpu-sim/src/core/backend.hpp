@@ -1,6 +1,8 @@
 #pragma once
 #include <ATen/ATen.h>
 #include <torch/csrc/jit/api/module.h>
+// -1 restores the OPENNPU_DEVICE environment selection.
+extern "C" int opennpu_select_device(int index);
 namespace opennpu {
 using at::Tensor;
 enum class Target { host, simulator, device };

@@ -68,7 +68,8 @@ struct SimulatorView: View {
             if ProcessInfo.processInfo.environment["OPENNPU_CHECK_WINDOW"] == nil && page != .chips {
                 live.start(attached, gb: gb)
             }
-        }.onDisappear { live.stop() }
+        }.onChange(of: attached.frequency) { mhz = Int(attached.frequency).flatMap { (1...10000).contains($0) ? $0 : nil } ?? 100 }
+        .onDisappear { live.stop() }
     }
 
     private func row(_ section: Page, _ icon: String) -> some View {

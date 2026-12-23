@@ -13,6 +13,11 @@
 struct onpu_identity { char product[32], model[32]; };
 #define ONPU_IDENTIFY _IOR(0xb7, 0x02, struct onpu_identity)
 
+struct onpu_stats {
+    __aligned_u64 completed, failed, cycles, image_bytes;
+};
+#define ONPU_STATS _IOR(0xb7, 0x04, struct onpu_stats)
+
 struct onpu_job {
     __aligned_u64 queue;
     __aligned_u64 image;

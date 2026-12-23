@@ -1,0 +1,7 @@
+# Measured compiled RTL device cycles. Four-way SGD uses the busiest slot.
+GEMM-64x128x128 344201
+TinyStories-3-steps 39158459
+CIFAR-10-single-SGD 52964570
+CIFAR-10-four-SGD 16694148
+GPT-2-one-step 392751482
+SmolLM-135M-one-step 429820032

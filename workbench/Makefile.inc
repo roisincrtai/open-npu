@@ -10,11 +10,15 @@ build/npu: workbench/src/core/cli.cpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -std=c++17 $< -o $@
 
+build/default-worker: build/npu-profile build/npu-vlog build/npu-as build/generate products/build-artifact.sh $(wildcard rtl/v*/*.sv) firmware/src/core/monitor.S $(wildcard simulator/src/core/*.hpp) simulator/src/core/server.cpp $(RTL_CORE) emulator/src/core/system.hpp driver/linux/include/queue.hpp
+	NPU_MODEL=tiny-2G NPU_HBM_GB=2 NPU_CHIPS=4 NPU_PCI=10f0 NPU_CORES=1 NPU_THREADS=1 NPU_PRECISION=8 NPU_CORE_MW=250 NPU_MW=2000 NPU_MHZ=100 sh products/build-artifact.sh > build/default-worker.log
+	cp "$$(awk '/^ARTIFACT /{print $$2}' build/default-worker.log)" $@
 simulator-ui: build/Open-NPU.app/Contents/MacOS/npu
-build/Open-NPU.app/Contents/MacOS/npu: $(wildcard simulator/src/ui/*.swift) $(UI_COMMON) $(BRAND) build/npu-rtld build/npu-hardware build/cluster build/libopennpu-rtl.so
+build/Open-NPU.app/Contents/MacOS/npu: $(wildcard simulator/src/ui/*.swift) $(UI_COMMON) $(BRAND) workbench/bundle.sh build/default-worker build/npu-hardware build/cluster build/libopennpu-rtl.so
 	mkdir -p $(@D)
 	swiftc -module-cache-path build/swift-cache -parse-as-library $(filter %.swift,$^) -o $@
-	cp build/npu-rtld build/npu-hardware build/cluster build/libopennpu-rtl.so $(@D)/
+	cp build/default-worker $(@D)/npu-rtld
+	cp build/npu-hardware build/cluster build/libopennpu-rtl.so $(@D)/
 	codesign --force --sign - $(@D)/libopennpu-rtl.so $(@D)/npu-rtld $(@D)/npu-hardware $(@D)/cluster
 	sh workbench/bundle.sh build/Open-NPU.app Simulator
 
@@ -32,3 +36,16 @@ build/%.app/Contents/MacOS/npu: $(TOOL_SHELL) $(BRAND) workbench/bundle.sh
 	mkdir -p $(@D)
 	swiftc -module-cache-path build/swift-cache -parse-as-library -D$(shell echo $* | tr a-z A-Z) $(filter %.swift,$^) -o $@
 	sh workbench/bundle.sh build/$*.app $*
+
+.PHONY: ui-test
+ui-test: ui
+	mkdir -p build/ArtifactCheck.app/Contents/MacOS
+	swiftc -module-cache-path build/swift-cache -parse-as-library simulator/src/ui/Artifact.swift simulator/src/ui/Cluster.swift verification/src/ui-tests/ArtifactCheck.swift -o build/ArtifactCheck.app/Contents/MacOS/check
+	build/ArtifactCheck.app/Contents/MacOS/check
+	@set -e; for app in Open-NPU Compiler Design FPGA Tests Verification; do \
+		codesign --verify --strict "build/$$app.app"; \
+		dir="build/Check$$app.app"; mkdir -p "$$dir/Contents/MacOS"; \
+		cp "build/$$app.app/Contents/MacOS/npu" "$$dir/Contents/MacOS/npu"; \
+		sh workbench/bundle.sh "$$dir" "Check$$app"; \
+		OPENNPU_CHECK_WINDOW=1 "$$dir/Contents/MacOS/npu"; \
+	done

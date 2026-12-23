@@ -178,3 +178,11 @@ build/libopennpu.so: $(TORCH_DIR)/src/core/bridge.cpp $(DEVICE_DEPS) driver/linu
 include pytorch/backend/Makefile.inc
 include driver/linux/Makefile.inc
 include simulator/Makefile.inc
+
+.PHONY: silicon
+build/silicon: research/src/core/silicon.cpp asic/src/core/budget.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -std=c++17 -UNDEBUG -Iasic/src/core $< -o $@
+silicon: build/silicon
+	build/silicon research/workloads.tsv
+verify: silicon

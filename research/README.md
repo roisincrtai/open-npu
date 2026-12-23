@@ -1,6 +1,17 @@
 # Feasibility study
 
-## Dense arithmetic targets
+## Process scenarios
+
+Run `make silicon` or open **Process projections** in the separate Design app. The input file records actual RTL cycles. Each scenario estimates accelerator service time in ms as cycles divided by GHz × 1,000,000. For equally sized synchronous training shards we use the busiest slot, excluding CPU updates and synchronization. The ±25% clock sweep shows how sensitive the estimate is to achievable frequency.
+
+| Scenario | Assumed clock | Assumed bandwidth | 8 × 8 INT8 peak | 64 × 128 × 128 GEMM |
+|---|---:|---:|---:|---:|
+| 7 nm | 0.8 GHz | 2 TB/s | 102.4 GOPS | 430.25 µs |
+| 4 nm | 1.2 GHz | 3.2 TB/s | 153.6 GOPS | 286.83 µs |
+
+The 344,201-cycle GEMM includes scratchpad operations and serial data movement. The bandwidth assumption is only used for the separate 208-array roofline. Override these hypothetical inputs with `build/silicon research/workloads.tsv 0.8 2 1.2 3.2`. Process names are scenario labels. [Foundry platform comparisons](https://www.tsmc.com/english/dedicatedFoundry/technology/platform_HPC_tech_advancedTech) cannot establish OpenNPU frequency. Timing, power, area and thermal verification require a target library and routed implementation.
+
+## Historical dense arithmetic comparisons
 
 Count multiplication and addition separately. Exclude structured sparsity. Compare only the SXM 80 GB configurations. The [A100 data sheet](https://www.nvidia.com/content/dam/en-zz/Solutions/Data-Center/a100/pdf/nvidia-a100-datasheet-us-nvidia-1758950-r4-web.pdf) lists dense rates directly. The [H100 specifications](https://www.nvidia.com/en-us/data-center/h100/) quote sparse tensor rates. The H100 column estimates dense rates by halving them, with rounding.
 
@@ -9,7 +20,7 @@ Count multiplication and addition separately. Exclude structured sparsity. Compa
 | FP16 or BF16 TFLOPS | 312 | ~989 | 320–1,000 |
 | FP8 TFLOPS | — | 1,979 | 640–2,000 |
 | INT8 TOPS | 624 | 1,979 | 640–2,000 |
-| Memory GB | 80 | 80 | 80–128 |
+| Memory GB | 80 | 80 | 80 or 160 |
 | Bandwidth TB/s | 2.039 | 3.35 | 2–4 |
 | Maximum power W | 400 | 700 | below 400 |
 

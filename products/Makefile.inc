@@ -25,3 +25,13 @@ build/floats: verification/src/core/floats.cpp build/rtl.hpp
 floats: build/floats
 	./build/floats
 verify: products
+
+build/npu-profile: products/src/core/profile.cpp simulator/src/core/config.hpp simulator/src/core/hbm.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -std=c++17 -Isimulator/src/core $< -o $@
+.PHONY: artifact artifact-test
+artifact: build/npu-profile build/npu-vlog build/npu-as build/generate
+	sh products/build-artifact.sh
+artifact-test: build/npu-profile build/npu-vlog build/npu-as build/generate build/npu-hardware
+	sh verification/artifact.sh
+verify: artifact-test

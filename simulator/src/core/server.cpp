@@ -8,6 +8,26 @@
 #include <sys/file.h>
 #include <fcntl.h>
 
+#ifdef OPENNPU_PROFILE
+#include "rtl.hpp"
+static void check_profile(const cluster::Config& cfg) {
+    chip_profile p{};
+    p.eval();
+    unsigned bits=cfg.precision=="1.58"?0:cluster::number("NPU_PRECISION","8",32);
+    if(p.cores!=cfg.cores || p.contexts!=cfg.threads || p.packed_bits!=bits ||
+       p.hbm_gb!=cfg.gb || p.pci!=cfg.pci || p.chips!=cfg.chips || p.mhz!=cfg.mhz ||
+       p.cap!=cfg.cap || p.active!=cfg.active)
+        throw std::invalid_argument("compiled profile does not match simulator settings");
+    product lane{};
+    lane.clear=1;
+    lane.eval(); lane.edge();
+    lane.clear=0;
+    lane.enable=1;
+    lane.a=lane.b=bits==0?242:bits==1?~0u:bits==32?1:~0u/((1u<<bits)-1);
+    lane.eval(); lane.edge();
+    if(lane.acc!=(bits?32/bits:5)) throw std::runtime_error("packed lane check failed");
+}
+#endif
 static void serve(wire::Socket& client,wire::Identity id,npu::HBM& memory) {
     const bool plugin=cluster::option("NPU_TRANSPORT","rtl")=="pci";
     if(!plugin) client.send(id);
@@ -70,6 +90,20 @@ static void serve(wire::Socket& client,wire::Identity id,npu::HBM& memory) {
     }
 }
 int main(int argc,char** argv) try {
+#ifdef OPENNPU_PROFILE
+    cluster::Config cfg;
+    check_profile(cfg);
+    if(argc==2 && std::string(argv[1])=="--probe") {
+        npu::Device chip;
+        npu::Image image{2,3,0,0};
+        chip.run({{1,0,0,0,2},{3,4,0,1,1,1,1},{2,0,4,0,4}},image);
+        if(image!=npu::Image{6,0,0,0}) throw std::runtime_error("RTL probe failed");
+        std::cout<<"OpenNPU-RTL/1 chips="<<cfg.chips<<" hbm="<<cfg.gb<<" pci="<<std::hex<<cfg.pci
+                 <<std::dec<<" cores="<<cfg.cores<<" threads="<<cfg.threads<<" packed="<<cfg.precision
+                 <<" MHz="<<cfg.mhz<<" mW="<<cfg.cap<<" active="<<cfg.active<<" cycles="<<chip.cycles<<"\n";
+        return 0;
+    }
+#endif
     wire::Identity id{"OpenNPU","Micro-8x8"};
     if(argc<2 || argc>4) throw std::invalid_argument("npu-rtld SOCKET [MODEL [PRODUCT]]");
     if(argc>2) wire::name(id.model,argv[2]);

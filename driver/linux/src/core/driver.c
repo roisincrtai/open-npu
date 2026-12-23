@@ -43,6 +43,7 @@ struct onpu {
     struct memory *mem;
     dma_addr_t dma;
     u16 next;
+    struct onpu_stats stats;
     bool failed;
 };
 
@@ -195,7 +196,12 @@ static long control(struct file *file,unsigned cmd,unsigned long arg)
     void __user *ptr=(void __user *)arg;
     int err=-ENODEV;
     if (mutex_lock_interruptible(&dev->lock)) return -ERESTARTSYS;
-    if (!dev->pci || dev->failed) goto out;
+    if (!dev->pci) goto out;
+    if (cmd==ONPU_STATS) {
+        err=copy_to_user(ptr,&dev->stats,sizeof(dev->stats)) ? -EFAULT : 0;
+        goto out;
+    }
+    if (dev->failed) goto out;
     m=dev->mem;
     if (cmd==ONPU_IDENTIFY || cmd==ONPU_HBM) {
         err=submit(dev,0,0,sizeof(m->response.info));
@@ -222,10 +228,15 @@ static long control(struct file *file,unsigned cmd,unsigned long arg)
     if (copy_from_user(m->request.data,u64_to_user_ptr(j.queue),j.queue_bytes) ||
         copy_from_user(m->request.data+j.queue_bytes,u64_to_user_ptr(j.image),j.image_bytes)) goto out;
     err=submit(dev,j.queue_bytes,j.image_bytes,16+j.image_bytes);
-    if (err) goto out;
-    err=-EIO;
-    if (m->response.result.error || le32_to_cpu(m->response.result.length)!=j.image_bytes) goto out;
+    if (err || m->response.result.error || le32_to_cpu(m->response.result.length)!=j.image_bytes) {
+        dev->stats.failed++;
+        if (!err) err=-EIO;
+        goto out;
+    }
     j.cycles=le64_to_cpu(m->response.result.cycles);
+    dev->stats.completed++;
+    dev->stats.cycles+=j.cycles;
+    dev->stats.image_bytes+=j.image_bytes;
     err=copy_to_user(u64_to_user_ptr(j.image),m->response.result.data,j.image_bytes) ||
         copy_to_user(ptr,&j,sizeof(j)) ? -EFAULT : 0;
 out:

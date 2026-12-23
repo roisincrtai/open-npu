@@ -10,4 +10,4 @@ Supported subset for trusted repository sources only
 
 The compiler is a source translator for a constrained dialect. It does not validate general Verilog semantics or isolate untrusted programs. The native C++ compiler is the host backend.
 
-Use the workbench’s **Verilog compiler** panel to select trusted .v or .sv files and inspect generated C++ or diagnostics. On the command line use `build/npu compile path/to/source.v`. Outside macOS use `make compile` and `build/npu-vlog` directly. One example input is `module add(input [7:0] a,b, output [7:0] y); assign y=a+b; endmodule`.
+Use the standalone **Compiler** app (`make compiler-ui`) to select trusted .v or .sv files and inspect generated C++ or diagnostics. On the command line use `build/npu compile path/to/source.v`. Outside macOS use `make compile` and `build/npu-vlog` directly. One example input is `module add(input [7:0] a,b, output [7:0] y); assign y=a+b; endmodule`.

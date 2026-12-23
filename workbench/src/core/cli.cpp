@@ -11,7 +11,7 @@ int main(int argc,char** argv) try {
     std::string action=argc>1 ? argv[1] : "live";
     const std::set<std::string> targets={"cluster","verify","full-test","compile","cpu","soc","tile",
         "products","firmware","network","demo","cycles","socket-test","guest-test","models",
-        "torch-test","llm","model-run","transformer","fpga","transfer","budget","study"};
+        "torch-test","llm","model-run","transformer","fpga","transfer","budget","silicon","study"};
     if (action=="live" || action=="settings") {
         auto executable=bin/"Open-NPU.app/Contents/MacOS/npu";
         execl(executable.c_str(),executable.c_str(),action.c_str(),nullptr);

@@ -14,10 +14,10 @@ build/npu-rtld: $(SIM_SOURCE)/server.cpp $(SIM_SOURCE)/socket.hpp $(SIM_SOURCE)/
 .PHONY: guest-kit
 guest-kit:
 	mkdir -p build
-	COPYFILE_DISABLE=1 tar -czf build/pci-client.tgz driver/linux $(ENDPOINT)/hardware.sh pytorch/backend/Makefile.inc pytorch/backend/opennpu/src/core $(TORCH_SRC)
+	COPYFILE_DISABLE=1 tar --format=ustar -czf build/pci-client.tgz driver/linux tools/opennpu-stats testing/linux $(ENDPOINT)/hardware.sh pytorch/backend/Makefile.inc pytorch/backend/opennpu/src/core $(TORCH_SRC)
 guest-test:
 	"$(MACVM)" show opennpu-rtl
-	"$(MACVM)" sh opennpu-rtl 'set -eo pipefail; who | grep tty1; sh /root/opennpu-client/$(ENDPOINT)/hardware.sh 2>&1 | tee /dev/tty1'
+	"$(MACVM)" sh opennpu-rtl 'set -o pipefail; (set -ex; who | grep tty1; sh /root/opennpu-client/$(ENDPOINT)/hardware.sh) 2>&1 | tee >(sed -u "s/$$/\\r/" >/dev/tty1)'
 
 # The baseline uses the same shared object as LibTorch. Two isolated builds
 # change one RTL operator or insert one instruction in the firmware.

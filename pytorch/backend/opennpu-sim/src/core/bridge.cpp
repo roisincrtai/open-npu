@@ -4,6 +4,13 @@
 #endif
 #include "submit.hpp"
 
+// Per-thread choice for synchronous data-parallel workers.
+extern "C" int opennpu_select_device(int index) {
+    if(index < -1 || index > 4095) return -EINVAL;
+    npu::selected_device=index;
+    return 0;
+}
+
 // C ABI for contiguous row-major signed bytes. Return raw INT32 results so
 // the host can apply each row and column's floating-point scale exactly once.
 extern "C" int opennpu_mm(const int8_t* lhs,const int8_t* rhs,int32_t* output,
