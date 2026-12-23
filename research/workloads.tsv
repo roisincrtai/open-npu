@@ -5,3 +5,7 @@ CIFAR-10-single-SGD 52964570
 CIFAR-10-four-SGD 16694148
 GPT-2-one-step 392751482
 SmolLM-135M-one-step 429820032
+
+# Sum of maximum per-operation shard cycles. Independent jobs within a barrier.
+GPT-2-four-way 98248230
+SmolLM-four-way 107677488

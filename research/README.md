@@ -11,6 +11,14 @@ Run `make silicon` or open **Process projections** in the separate Design app. T
 
 The 344,201-cycle GEMM includes scratchpad operations and serial data movement. The bandwidth assumption is only used for the separate 208-array roofline. Override these hypothetical inputs with `build/silicon research/workloads.tsv 0.8 2 1.2 3.2`. Process names are scenario labels. [Foundry platform comparisons](https://www.tsmc.com/english/dedicatedFoundry/technology/platform_HPC_tech_advancedTech) cannot establish OpenNPU frequency. Timing, power, area and thermal verification require a target library and routed implementation.
 
+## Hypothetical BF16 pipeline
+
+For the unbuilt 208-cluster study, allocate 2,048 BF16 multiply-add units per cluster, half the integer lane count. Assume one dense fused multiply-add per unit and clock, counted as two operations. The result is 425,984 units and 681.5744 TFLOP/s at 800 MHz or 1,022.3616 TFLOP/s at 1.2 GHz. The four-chip totals assume independent work and no shared bottleneck. Distributed inference also depends on the fabric and partitioning.
+
+A cold 1 × 4096 by 4096 × 4096 projection with BF16 inputs and FP32 output performs 33,554,432 operations and transfers at least 33,579,008 bytes. Its optimistic bandwidth ceiling is only 1.9985 or 3.1977 TFLOP/s. The arithmetic peak cannot predict token throughput. No BF16 MAC array has been physically implemented.
+
+For multi-device GPT-2 and SmolLM, each operation completes when its slowest shard finishes. Sum these per-operation maxima to get 98,248,230 and 107,677,488 cycles respectively. The counter excludes loading the command banks, reset edges and all host-side synchronization.
+
 ## Historical dense arithmetic comparisons
 
 Count multiplication and addition separately. Exclude structured sparsity. Compare only the SXM 80 GB configurations. The [A100 data sheet](https://www.nvidia.com/content/dam/en-zz/Solutions/Data-Center/a100/pdf/nvidia-a100-datasheet-us-nvidia-1758950-r4-web.pdf) lists dense rates directly. The [H100 specifications](https://www.nvidia.com/en-us/data-center/h100/) quote sparse tensor rates. The H100 column estimates dense rates by halving them, with rounding.

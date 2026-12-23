@@ -5,7 +5,7 @@ Build with `make simulator-ui` and launch `open build/Open-NPU.app`. Only the si
 - **Statistics** shows live connections, completed jobs, device cycles, DMA bytes, MAC steps and sparse HBM usage. Stopping the simulator leaves PCI functions enumerated.
 - **Performance profiler** shows the last 64 jobs and per-slot totals. The clock field converts cycles to estimated device milliseconds. A counter reset keeps allocated memory visible.
 - **Chip specifications** selects 1–16 PCI functions, device ID 10f0–10ff, product, model, HBM and RTL configuration. Stop the workers before editing. The standard profiles use 80 or 160 GB. The 2 and 8 GB profiles are VM-only. Save the PCI layout and reboot the dedicated clone when the device ID or count changes.
-- **open-switch** runs an isolated local cluster experiment using the compiled link and switch logic. It does not start additional Linux VMs.
+- **open-switch** runs an isolated local cluster experiment using node-local SerDes meshes and one rack-level PCIe switch. It does not start additional Linux VMs.
 
 ## Compiled chip profiles
 
@@ -36,14 +36,14 @@ NPU_PRODUCT=OpenNPU NPU_MODEL=Lab-A NPU_PCI=10f0 \
 | NPU_CHIPS | 1 | 1–16 chips per server, one direct link per pair |
 | NPU_CORES, NPU_THREADS | 1, 1 | 1–32 independent cores per chip, 1–16 serial queue contexts per core |
 | NPU_PRECISION | 8 | Additional packed lane with 1, 1.58, 4, 8, 16 or 32 bits |
-| NPU_LANES | 4 | 1, 2, 4 or 8 serialized bits per tick |
+| NPU_LANES | 4 | 1, 2, 4 or 8 SerDes lanes per local peer direction |
 | NPU_MHZ | 100 | Assumed clock from 1 to 10000 MHz |
 | NPU_MW, NPU_CORE_MW | 2000, 250 | Per-chip power ceiling and assumed active core consumption, each 1–1000000 mW |
 | NPU_TRANSPORT | rtl | Local compiled RTL or pci through Linux INT8 devices |
 
 Each process runs a series of independent firmware-controlled matrix jobs. The C++ harness drives external memory and clock signals. The CPU, polling firmware, decoder, scratchpad, tile and vector paths run from the assembled ROM and compiled SystemVerilog. The separate packed lane checks the selected representation. This does not turn the INT8 tensor queue into a wider or narrower datapath. The benchmark models parallel replicas and time-slices work across the available machine. Threads represent queued contexts, without SMT hardware. A cap stretches the estimated per-chip runtime to at least the sum of busy cycles times active power divided by the cap. No physical power or timing library is used.
 
-The coordinator sends each result checksum to every peer in its server and to the corresponding chip on the next server in a ring through open-switch. The mesh remains fully connected. 8 × 16 with two cores and two contexts exercises 512 submissions, 960 local pairs, 1,920 local frames and 128 remote frames. At two cores and two contexts with a 250 mW cap the test uses 50,688 aggregate core cycles and 34 fabric ticks. The estimated critical path is 430 ticks. Total energy covers active cores only. In PCI mode each server process shares the same Linux guest and time-multiplexes its selected slots. CPU and PCI transport delays are excluded.
+The coordinator sends each result checksum to every peer in its server and to the corresponding chip on the next server through the rack’s single PCIe open-switch. The mesh remains fully connected. 8 × 16 with two cores and two contexts exercises 512 submissions, 960 local pairs, 1,920 local frames and 128 remote frames. At two cores and two contexts with a 250 mW cap the test uses 50,688 aggregate core cycles and 18 fabric ticks. The estimated critical path is 414 ticks. Total energy covers active cores only. In PCI mode each server process shares the same Linux guest and time-multiplexes its selected slots. CPU and PCI transport delays are excluded.
 
 ## Toolchain
 

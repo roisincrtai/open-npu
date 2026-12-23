@@ -150,10 +150,11 @@ int main() try {
     double total=elapsed+net.cycles;
     std::cout<<cfg.id.product<<" / "<<cfg.id.model<<"   PCI 1af4:"<<std::hex<<cfg.pci<<std::dec
         <<"   HBM "<<cfg.gb<<" GB   transport="<<(cfg.driver?"PCI":"local")<<"\n"
+        <<"Rack 1   PCIe open-switches "<<(cfg.servers>1?1:0)<<"   Server ports "<<(cfg.servers>1?cfg.servers:0)<<"\n"
         <<"Servers "<<cfg.servers<<"   Chips "<<count<<"   Cores/chip "<<cfg.cores
         <<"   Contexts/core "<<cfg.threads<<"   Packed precision "<<cfg.precision<<"\n"
         <<"Full mesh pairs "<<net.pairs()<<"   open-link frames "<<net.local
-        <<"   open-switch frames "<<net.remote<<"   blocked "<<net.blocked<<"\n"
+        <<"   open-switch PCIe writes "<<net.remote<<"   blocked "<<net.blocked<<"\n"
         <<"Core cycles "<<cycles<<"   DMA bytes "<<bytes<<"   arithmetic ops "<<ops
         <<"   fabric ticks "<<net.cycles<<"   INT8 MAC steps "<<(cfg.driver?count*cfg.cores*cfg.threads:steps)<<"\n"
         <<"Estimated at "<<cfg.mhz<<" MHz with "<<cfg.cap<<" mW cap/chip and "<<cfg.active<<" mW/active core\n"

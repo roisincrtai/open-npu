@@ -22,12 +22,12 @@ build/Open-NPU.app/Contents/MacOS/npu: $(wildcard simulator/src/ui/*.swift) $(UI
 	codesign --force --sign - $(@D)/libopennpu-rtl.so $(@D)/npu-rtld $(@D)/npu-hardware $(@D)/cluster
 	sh workbench/bundle.sh build/Open-NPU.app Simulator
 
-compiler-ui: build/Compiler.app/Contents/MacOS/npu build/npu-vlog
+compiler-ui: build/Compiler.app/Contents/MacOS/npu build/npu-vlog build/oncc
 verification-ui: build/Verification.app/Contents/MacOS/npu
 test-ui: build/Tests.app/Contents/MacOS/npu
 fpga-ui: build/FPGA.app/Contents/MacOS/npu
 design-ui: build/Design.app/Contents/MacOS/npu
-build/Compiler.app/Contents/MacOS/npu: $(wildcard verilog/src/ui/*.swift products/src/ui/*.swift)
+build/Compiler.app/Contents/MacOS/npu: $(wildcard verilog/src/ui/*.swift oncc/src/ui/*.swift products/src/ui/*.swift)
 build/Verification.app/Contents/MacOS/npu: $(wildcard verification/src/ui/*.swift emulator/src/ui/*.swift runtime/src/ui/*.swift open-link/src/ui/*.swift)
 build/Tests.app/Contents/MacOS/npu: $(wildcard testing/src/ui/*.swift)
 build/FPGA.app/Contents/MacOS/npu: $(wildcard fpga/src/ui/*.swift)

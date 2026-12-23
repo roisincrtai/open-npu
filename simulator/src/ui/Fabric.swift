@@ -6,15 +6,15 @@ struct FabricPanel: View {
     @Binding var running: Bool
 
     var body: some View {
-        Text("Local cluster simulation").font(.headline)
-        Text("Each server connects its chips directly through open-link. Traffic between servers crosses open-switch. These settings drive a separate simulation on this Mac and leave the VM’s PCI devices unchanged.")
+        Text("Rack topology").font(.headline)
+        Text("Each server uses a full mesh of open-link SerDes pairs. One PCIe open-switch connects all servers in the rack. These settings drive a separate simulation on this Mac and leave the VM’s PCI devices unchanged.")
             .foregroundStyle(.secondary)
         ClusterPanel(settings: $settings).disabled(running)
         let links = settings.chips * (settings.chips - 1) / 2
         HStack {
             Label("\(links) direct links per server", systemImage: "point.3.connected.trianglepath.dotted")
             Spacer()
-            Text(settings.servers == 1 ? "Switch idle" : "\(settings.servers) switch ports")
+            Text(settings.servers == 1 ? "Switch idle" : "\(settings.servers) PCIe switch ports")
             Button(running ? "Running…" : "Simulate traffic", action: run)
                 .buttonStyle(.borderedProminent).disabled(running)
         }

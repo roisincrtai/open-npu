@@ -1,6 +1,6 @@
 # Compile-time products
 
-Run `make product PRECISION=1.58` to build one RTL variant, its compiled model and a checker under `build/products/1.58/`. Run `make products` for the whole matrix. The generator emits only the chosen arithmetic. Compile one variant per product because all expose the same product module name.
+Run `make product PRECISION=1.58` to build one RTL variant, its compiled model and a checker under `build/products/1.58/`. Run `make products` for the whole matrix. The build selects one [packed RTL source](../rtl/v0.6/packed/) and specializes the [profile](../rtl/v3.0/chip_profile.sv.in). Compile one variant per product because all expose the same product module name.
 
 | PRECISION | Operand port | Elements per beat | Encoding |
 |---|---|---:|---|

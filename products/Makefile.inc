@@ -26,7 +26,7 @@ floats: build/floats
 	./build/floats
 verify: products
 
-build/npu-profile: products/src/core/profile.cpp simulator/src/core/config.hpp simulator/src/core/hbm.hpp
+build/npu-profile: products/src/core/profile.cpp rtl/v3.0/chip_profile.sv.in simulator/src/core/config.hpp simulator/src/core/hbm.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -std=c++17 -Isimulator/src/core $< -o $@
 .PHONY: artifact artifact-test

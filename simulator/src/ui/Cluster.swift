@@ -36,7 +36,7 @@ struct ClusterPanel: View {
             GridRow {
                 Stepper("Servers  \(settings.servers)", value: $settings.servers, in: 1...8)
                 Stepper("Chips/server  \(settings.chips)", value: $settings.chips, in: 1...16)
-                Picker("Lanes", selection: $settings.lanes) {
+                Picker("SerDes lanes per peer", selection: $settings.lanes) {
                     ForEach([1,2,4,8], id: \.self) { Text(String($0)) }
                 }
             }

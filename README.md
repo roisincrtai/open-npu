@@ -5,13 +5,13 @@
 
 We launched this project to challenge the rise of an **AI oligarchy** dominated by NVIDIA and Anthropic. Our mission is to democratize AI computing by developing an open-source NPU/GPU, with the initial goal of rivaling NVIDIA’s H200 GPU, Huawei’s Ascend NPUs, and Google’s TPUs.
 
-**OpenNPU is a RISC-V–controlled neural processor designed in SystemVerilog.** The [chip RTL](rtl/v3.0/chip.sv) connects a 256-entry command store to an [8 × 8 INT8 array, vector datapath and 128 KiB scratchpad](rtl/v1.0/npu_soc.sv). The [hardware source map](rtl/README.md) covers the processor, arithmetic units and interconnect. FPGA and ASIC verification remain pending.
+**OpenNPU is a RISC-V–controlled neural processor designed in SystemVerilog.** The [chip RTL](rtl/v3.0/chip.sv) connects a 256-entry command store to an [8 × 8 INT8 array, vector datapath and 128 KiB scratchpad](rtl/v1.0/npu_soc.sv). Within a node, [open-link](open-link/README.md) connects up to 16 NPUs in a switchless full mesh with digital SerDes pairs. One PCIe [open-switch](open-switch/README.md) connects 2–8 nodes in a rack. The [hardware source map](rtl/README.md) covers the processor, arithmetic units and interconnect. FPGA and ASIC verification remain pending.
 
 The [non-commercial licenses](LICENSE.md) make this release source-available.
 
 ## Build and verify
 
-Use Make, C++17, Git and POSIX shell utilities. GitHub SSH access to the pinned Miira repository is needed for full verification. The build uses no third-party EDA tools or IP cores.
+Build with Make, C++17, Clang/LLVM and Git. The build uses no third-party EDA tools or IP cores.
 
 ```sh
 git clone git@github.com:roisincrtai/open-npu.git
@@ -20,7 +20,7 @@ make submodules
 make firmware compile
 make -j4 test
 ```
-
+The [oncc operator compiler](oncc/README.md) emits OpenNPU device commands and LLVM launch objects. The [RTL compiler](verilog/README.md) builds the hardware from SystemVerilog and the assembled RV32 monitor.
 
 ## Run a trained language model
 
@@ -44,8 +44,6 @@ Linux enumerated four tiny-2G devices with 8 GB total simulated HBM. Each comple
 
 ![Linux lspci and opennpu-stats listing all four accelerators](docs/screenshots/linux-lspci.png)
 
-[PCI command and recovery checks on all four devices](docs/screenshots/linux-pci.png)
-
 On Linux, use `sudo opennpu-stats` for the [driver inventory](driver/linux/README.md) or `sudo opennpu-stats --watch` for live counts. Install with `sudo make -f driver/linux/guest.mk install-stats`.
 
 ### CIFAR-10 training
@@ -54,7 +52,18 @@ A 48 → 16 → 10 MLP trained for one epoch on 50,000 examples. Each of four de
 
 ![Four-device CIFAR-10 training and Linux driver counters before and after the epoch](docs/screenshots/linux-stats.png)
 
-The [first run](docs/screenshots/linux-training.png) and the repeated run above produced the same metrics. Device 0 handled 628 additional evaluation submissions. All four driver error counters stayed at zero.
+Device 0 handled 628 additional evaluation submissions. All four driver error counters stayed at zero.
+
+The CNN and tiny vision transformer each trained on 4,096 images and ran on 1,024 held-out images. Their forward and backward passes used LibTorch autograd with matrix operations on all four NPUs.
+
+| Model | Held-out loss | Top-1 accuracy | Jobs per device, including evaluation |
+|---|---:|---:|---:|
+| CNN | 2.3411 → 2.1431 | 10.35% → 20.70% | 384 |
+| Tiny ViT | 2.3295 → 2.1696 | 9.28% → 19.14% | 8,448 |
+
+![CNN training with four PCI devices](docs/screenshots/linux-cnn.png)
+
+![Tiny ViT training with four PCI devices](docs/screenshots/linux-vit.png)
 
 ### GPT-2 and SmolLM inference
 
@@ -71,11 +80,18 @@ Each model split its linear projections by output column and attention by head a
 
 ## Simulator
 
-On macOS run `make simulator-ui` and `open build/Open-NPU.app`. [Chip specifications](simulator/README.md) control the compiled artifact. The profiler shows cycles per job. The open-switch panel exercises 1–16 chips per logical server with full-mesh open-link and up to eight simulated servers. Standard HBM is 80 or 160 GB per chip. Tiny 2 GB and 8 GB profiles are for VM tests only.
-
-![OpenNPU Simulator connected to the four PCI devices after training and evaluation](docs/screenshots/simulator.png)
+On macOS run `make simulator-ui` and `open build/Open-NPU.app`. [Chip specifications](simulator/README.md) control the compiled artifact. The profiler shows cycles per job. The open-switch panel models one rack with up to eight servers, each containing 1–16 chips connected by direct SerDes links. Standard HBM is 80 or 160 GB per chip. Tiny 2 GB and 8 GB profiles are for VM tests only.
 
 ## Performance projections
+
+A proposed 208-cluster design with 2,048 BF16 fused multiply-add units per cluster would have the following dense arithmetic ceilings. Bandwidth is an assumed local HBM budget. The implemented tile uses INT8 and has no BF16 multiply pipeline.
+
+| Scenario | Dense BF16 peak per chip | HBM per chip | Four-chip aggregate peak | Aggregate local bandwidth |
+|---|---:|---:|---:|---:|
+| 7 nm at 0.8 GHz | 681.57 TFLOP/s | 2.0 TB/s | 2.73 PFLOP/s | 8.0 TB/s |
+| 4 nm at 1.2 GHz | 1,022.36 TFLOP/s | 3.2 TB/s | 4.09 PFLOP/s | 12.8 TB/s |
+
+### Current RTL at hypothetical clock rates
 
 `make silicon` converts measured device cycles into service times under [two hypothetical clock assumptions](research/README.md). These are idealized accelerator-only times. They exclude CPU work, PCI overhead, synchronization and external memory waits beyond the simulated interface. The process labels do not establish achievable clocks.
 
@@ -84,6 +100,8 @@ On macOS run `make simulator-ui` and `open build/Open-NPU.app`. [Chip specificat
 | Four-device SGD, busiest slot | 20.87 ms | 13.91 ms |
 | GPT-2, single device | 490.94 ms | 327.29 ms |
 | SmolLM, single device | 537.28 ms | 358.18 ms |
+| GPT-2, four devices | 122.81 ms | 81.87 ms |
+| SmolLM, four devices | 134.60 ms | 89.73 ms |
 
 ## Separate tools and CLI
 
@@ -92,13 +110,14 @@ Run `make ui` for all six apps or build just one. Keep the apps in the build dir
 | Build target | App in build/ | Purpose |
 |---|---|---|
 | simulator-ui | Open-NPU.app | Live statistics, profiler, chip specifications, open-switch |
-| compiler-ui | Compiler.app | Verilog, firmware ROM and precision builds |
+| compiler-ui | Compiler.app | Operator compilation, Verilog, firmware ROM and precision builds |
 | verification-ui | Verification.app | Core and full verification |
 | test-ui | Tests.app | PCI, sockets and numerical tests |
 | fpga-ui | FPGA.app | Board self-test and [UART transfers](rtl/v3.0/TRANSFER.md) |
 | design-ui | Design.app | ASIC budgets and clock scenarios |
 
 ```sh
+build/oncc -c oncc/examples/projection.on -o build/projection.o
 build/npu --help
 build/npu verify
 build/npu full-test
@@ -117,7 +136,7 @@ build/npu fpga
 | `demo`, `soc` | [Verification reference](verification/reference/cpp/main.cpp) and [clocked emulator](emulator/README.md) compare output bytes under backpressure |
 | `transformer` | Six quantized projections with host attention, residuals and ReLU |
 | `products` | [Six compile-time arithmetic variants](products/README.md) and BF16/FP32 conversions, separate from the INT8 command ABI |
-| `network` | [Switchless open-link](open-link/README.md) within each 16-NPU node and [open-switch](open-switch/README.md) between nodes |
+| `network` | [Switchless open-link](open-link/README.md) within each 16-NPU node and [open-switch](open-switch/README.md) between servers in one rack |
 | `models` | Reduced ViT and GPT-2 blocks plus the [Miira XS mixer fixture](miira/README.md) with pinned tokenizer and config, deterministic synthetic weights and a host recurrence |
 | `budget`, `study`, `a100`, `h100` | [ASIC bounds](asic/README.md) and [scaling assumptions](research/README.md) |
 | `fpga` | [ULX3S RTL](fpga/README.md) with a known answer, error injection and reset recovery |

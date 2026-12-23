@@ -44,6 +44,16 @@ int main(int argc,char** argv) try {
         // cycle counts for the existing RTL.
         design.clusters=208;
         design.side=64;
+        // Alternative design hypothesis: replace each pair of integer lanes
+        // by one dense BF16 FMA unit. No sparsity multiplier is applied.
+        const double bf16=design.tops()/2;
+        const double bytes=2.*(4096+4096*4096)+4.*4096;
+        const double intensity=2.*4096*4096/bytes;
+        std::cout<<"Study per chip: HBM "<<design.bandwidth_tb<<" TB/s   dense BF16 "
+                 <<bf16<<" TFLOP/s ("<<bf16/1000<<" PFLOP/s)   cold 1x4096x4096 ceiling "
+                 <<std::min(bf16,intensity*design.bandwidth_tb)<<" TFLOP/s\n"
+                 <<"Four independent chips: "<<bf16*4/1000<<" BF16 PFLOP/s   "
+                 <<4*design.bandwidth_tb<<" TB/s aggregate local HBM\n";
         std::cout<<"Exploratory 208 x 64x64 array peak "<<design.tops()
                  <<" TOPS, cold GEMM 1x4096x4096 ceiling "<<design.cold_gemm(1,4096,4096)<<" TOPS\n";
     }

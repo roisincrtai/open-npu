@@ -1,5 +1,5 @@
 #pragma once
-#include "channel.hpp"
+#include "rack.hpp"
 #include <map>
 #include <vector>
 
@@ -8,9 +8,9 @@ class Network {
     using Port = std::pair<unsigned,unsigned>;
     unsigned per_node, count, lanes;
     std::map<Port,Channel> mesh;
-    std::vector<Channel> up,down;
+    std::vector<open_switch> ingress;
+    std::vector<rack_arbiter> egress;
     std::vector<std::deque<Frame>> inputs,inbox;
-    std::vector<open_switch> arbiters;
 public:
     uint64_t cycles=0,local=0,remote=0,blocked=0;
     Network(unsigned nodes,unsigned width=16,unsigned serial_lanes=4);

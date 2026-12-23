@@ -34,8 +34,12 @@ public:
         link.launch=!link.remaining && !pending.empty();
         if (link.launch) { link.frame=pending.front().pack(); pending.pop_front(); }
         link.eval();
+        const bool completed=link.done;
         link.edge();
-        if (link.done) return Frame::unpack(link.received);
+        // Completion qualifies the edge. The RX register and remaining count
+        // propagate through the structural wrapper after that edge.
+        link.eval();
+        if (completed) return Frame::unpack(link.received);
         return {};
     }
 };

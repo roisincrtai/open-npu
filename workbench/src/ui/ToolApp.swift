@@ -19,6 +19,7 @@ struct Console: View {
     @State private var modelID = "Micro-8x8"
     @State private var precision = "All"
     @State private var files: [String] = []
+    @State private var operators: [String] = []
     @State private var selected: String? = Catalog.items.first?.id
     @State private var running: String?
     @State private var logs: [String: String] = [:]
@@ -56,6 +57,7 @@ struct Console: View {
                     }
 #endif
 #if COMPILER
+                    if action.id == "oncc" { OperatorPicker(files: $operators).disabled(running != nil) }
                     if action.id == "compile" {
                         SourcePicker(files: $files).disabled(running != nil)
                     }
@@ -88,7 +90,7 @@ struct Console: View {
         running = command.id
         results[command.id] = nil
         logs[command.id] = "$ build/npu " + command.id + "\n"
-        let inputs = command.id == "socket-test" ? [productID, modelID] : command.id == "products" ? (precision == "All" ? [] : [precision]) : files
+        let inputs = command.id == "socket-test" ? [productID, modelID] : command.id == "products" ? (precision == "All" ? [] : [precision]) : (command.id == "oncc" ? operators : files)
         let settings: [String:String]
 #if FPGA
         settings = transfer.environment

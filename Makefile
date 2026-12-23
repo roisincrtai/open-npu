@@ -114,7 +114,7 @@ include products/Makefile.inc
 INCLUDES += -Iopen-link/src/core -Iopen-switch/src/core
 FABRIC := open-switch/src/core/network.cpp
 .PHONY: network
-build/network: verification/src/core/network.cpp $(RUNTIME_DEPS) $(FABRIC) open-link/src/core/channel.hpp open-switch/src/core/network.hpp
+build/network: verification/src/core/network.cpp $(RUNTIME_DEPS) $(FABRIC) open-link/src/core/channel.hpp open-switch/src/core/rack.hpp open-switch/src/core/network.hpp
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) $< $(FABRIC) $(RUNTIME) $(DEVICE) $(RTL_SEARCH) -o $@
 network: build/network
 	./build/network
@@ -180,9 +180,10 @@ report:
 	cd latex/techreport && TEXINPUTS=.:../../submodules/preprint-latex-template/latex/preprint-template//: latexmk -g -pdf -interaction=nonstopmode -halt-on-error -outdir=../../build/techreport main.tex
 	cp build/techreport/main.pdf latex/techreport/OpenNPU.pdf
 
-TORCH_DIR := pytorch/backend/opennpu-sim
+TORCH_DIR := pytorch/backend
+INCLUDES += -Ioncc/src/core
 .PHONY: torch torch-test
-build/libopennpu.so: $(TORCH_DIR)/src/core/bridge.cpp $(DEVICE_DEPS) driver/linux/include/opennpu.h driver/linux/src/core/submit.hpp
+build/libopennpu.so: $(TORCH_DIR)/src/core/bridge.cpp $(TORCH_DIR)/opennpu/src/core/transport.hpp $(TORCH_DIR)/opennpu-sim/src/core/transport.hpp oncc/src/core/lowering.hpp $(DEVICE_DEPS) driver/linux/include/opennpu.h driver/linux/src/core/submit.hpp
 	$(CXX) $(CXXFLAGS) -std=c++17 -fPIC -shared $(INCLUDES) $< $(DEVICE) $(RTL_SEARCH) -o $@
 include pytorch/backend/Makefile.inc
 include driver/linux/Makefile.inc
@@ -195,3 +196,19 @@ build/silicon: research/src/core/silicon.cpp asic/src/core/budget.hpp
 silicon: build/silicon
 	build/silicon research/workloads.tsv
 verify: silicon
+
+include oncc/Makefile.inc
+
+.PHONY: command-store
+build/command-store: tests/rtl/command_store.cpp build/chip.o
+	$(CXX) $(CXXFLAGS) -std=c++17 -UNDEBUG -Ibuild $^ -o $@
+command-store: build/command-store
+	build/command-store
+verify: command-store
+
+.PHONY: serdes
+build/serdes: tests/rtl/serdes.cpp build/chip.o
+	$(CXX) $(CXXFLAGS) -std=c++17 -UNDEBUG -Ibuild $^ -o $@
+serdes: build/serdes
+	build/serdes
+network: serdes

@@ -1,8 +1,9 @@
 #include <algorithm>
 #ifndef OPENNPU_DEVICE_ONLY
-#include "system.hpp"
+#include "../../opennpu-sim/src/core/transport.hpp"
 #endif
-#include "submit.hpp"
+#include "../../opennpu/src/core/transport.hpp"
+#include "lowering.hpp"
 
 // Per-thread choice for synchronous data-parallel workers.
 extern "C" int opennpu_select_device(int index) {
@@ -19,8 +20,6 @@ extern "C" int opennpu_mm(const int8_t* lhs,const int8_t* rhs,int32_t* output,
     try {
 #ifdef OPENNPU_DEVICE_ONLY
         if (clocked) return -ENOTSUP;
-#else
-        npu::Device device;
 #endif
         stats[0]=stats[1]=0;
         for (size_t i=0;i<m;i+=64) for (size_t j=0;j<n;j+=128) {
@@ -28,25 +27,17 @@ extern "C" int opennpu_mm(const int8_t* lhs,const int8_t* rhs,int32_t* output,
             std::vector<uint32_t> sums(rows*cols);
             for (size_t r=0;r<k;r+=480) {
                 uint32_t depth=std::min<size_t>(480,k-r);
-                uint32_t b=rows*depth, bytes=b+depth*cols, acc=(bytes+3)&~3u;
-                uint32_t size=rows*cols*4;
-                npu::Image host(std::max(size,bytes));
+                auto kernel=oncc::lower(rows,depth,cols);
+                npu::Image host(kernel.image_bytes);
                 for (uint32_t u=0;u<rows;++u)
                     std::copy_n(lhs+(i+u)*k+r,depth,host.begin()+u*depth);
                 for (uint32_t t=0;t<depth;++t)
-                    std::copy_n(rhs+(r+t)*n+j,cols,host.begin()+b+t*cols);
-                npu::Queue queue={{1,0,0,0,bytes},{3,acc,0,b,rows,cols,depth},{2,0,acc,0,size}};
+                    std::copy_n(rhs+(r+t)*n+j,cols,host.begin()+kernel.rhs_offset+t*cols);
 #ifndef OPENNPU_DEVICE_ONLY
-                if (clocked) {
-                    device.run(queue,host);
-                    stats[0]+=device.cycles;
-                } else
+                if(clocked) opennpu::rtl_submit(kernel.commands,host,stats[0]);
+                else
 #endif
-                {
-                    uint64_t cycles=0;
-                    if (int status=npu::submit_chip(queue,host,cycles)) return -status;
-                    stats[0]+=cycles;
-                }
+                if(int status=opennpu::pci_submit(kernel.commands,host,stats[0])) return status;
                 ++stats[1];
                 for (size_t p=0;p<sums.size();++p) for (unsigned byte=0;byte<4;++byte)
                     sums[p]+=uint32_t(host[4*p+byte])<<(8*byte);

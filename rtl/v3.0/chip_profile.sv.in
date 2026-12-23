@@ -1,0 +1,17 @@
+// Build-time constants. $period and $on are reduced integer tick counts.
+module chip_profile (
+    input wire [31:0] tick,
+    output wire ready,
+    output wire [31:0] cores, contexts, packed_bits, hbm_gb, pci, chips, mhz, cap, active
+);
+    assign ready = (tick % $period) < $on;
+    assign cores = $cores;
+    assign contexts = $contexts;
+    assign packed_bits = $bits;
+    assign hbm_gb = $gb;
+    assign pci = $pci;
+    assign chips = $chips;
+    assign mhz = $mhz;
+    assign cap = $cap;
+    assign active = $active;
+endmodule

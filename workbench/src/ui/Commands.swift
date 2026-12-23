@@ -26,6 +26,10 @@ struct Command: Identifiable {
             process.executableURL = Self.root.appendingPathComponent("build/npu-vlog")
             process.arguments = files
         }
+        if id == "oncc", let input = files.first {
+            process.executableURL = Self.root.appendingPathComponent("build/oncc")
+            process.arguments = ["-c", input, "-o", "build/operator.o"]
+        }
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + (env["PATH"] ?? "/usr/bin:/bin")
         if id == "socket-test" && files.count == 2 {

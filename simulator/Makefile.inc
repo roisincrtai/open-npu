@@ -14,7 +14,7 @@ build/npu-rtld: $(SIM_SOURCE)/server.cpp $(SIM_SOURCE)/socket.hpp $(SIM_SOURCE)/
 .PHONY: guest-kit
 guest-kit:
 	mkdir -p build
-	COPYFILE_DISABLE=1 tar --format=ustar -czf build/pci-client.tgz driver/linux tools/opennpu-stats tests/pytorch $(ENDPOINT)/hardware.sh pytorch/backend/Makefile.inc pytorch/backend/opennpu/src/core $(TORCH_SRC)
+	COPYFILE_DISABLE=1 tar --format=ustar -czf build/pci-client.tgz driver/linux tools/opennpu-stats tests/pytorch $(ENDPOINT)/hardware.sh pytorch/backend/Makefile.inc pytorch/backend/opennpu/src/core pytorch/tools/src/core $(TORCH_SRC) oncc/src/core/lowering.hpp
 guest-test:
 	"$(MACVM)" show opennpu-rtl
 	"$(MACVM)" sh opennpu-rtl 'set -o pipefail; (set -ex; who | grep tty1; sh /root/opennpu-client/$(ENDPOINT)/hardware.sh) 2>&1 | tee >(sed -u "s/$$/\\r/" >/dev/tty1)'
@@ -29,7 +29,7 @@ build/latency/chip.h: $(RTL) build/npu-vlog
 	mkdir -p $(@D)
 	(echo 'lw x0, 4(x0)'; cat firmware/src/core/monitor.S) | build/npu-as >$(@D)/monitor.sv
 	build/npu-vlog --native $(@D)/monitor.sv $(filter-out build/monitor.sv,$(RTL)) >$@
-build/mutation/check build/latency/check: build/%/check: build/%/chip.o verification/src/core/mutation.cpp $(TORCH_DIR)/src/core/bridge.cpp $(RTL_CORE)
+build/mutation/check build/latency/check: build/%/check: build/%/chip.o verification/src/core/mutation.cpp $(TORCH_DIR)/src/core/bridge.cpp oncc/src/core/lowering.hpp pytorch/backend/opennpu/src/core/transport.hpp pytorch/backend/opennpu-sim/src/core/transport.hpp $(RTL_CORE)
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 -I$(@D) $(INCLUDES) $(filter %.cpp %.o,$^) -DEXPECTED=$(if $(filter mutation,$*),-6,6) -DCYCLES=$(if $(filter mutation,$*),97,98) -o $@
 build/baseline: verification/src/core/mutation.cpp build/libopennpu.so
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $^ $(RTL_SEARCH) -DEXPECTED=6 -DCYCLES=97 -o $@
@@ -46,7 +46,7 @@ build/products/%/product.hpp: build/generate build/npu-vlog
 	build/generate $* >$(@D)/product.sv
 	build/npu-vlog $(@D)/product.sv >$@.tmp
 	mv $@.tmp $@
-build/cluster: $(SIM_SOURCE)/cluster.cpp $(SIM_SOURCE)/config.hpp $(SIM_SOURCE)/precision.hpp $(SIM_SOURCE)/socket.hpp $(DEVICE_DEPS) $(FABRIC) $(PACKED_HEADERS) driver/linux/src/core/submit.hpp
+build/cluster: $(SIM_SOURCE)/cluster.cpp $(SIM_SOURCE)/config.hpp $(SIM_SOURCE)/precision.hpp $(SIM_SOURCE)/socket.hpp $(DEVICE_DEPS) $(FABRIC) open-link/src/core/channel.hpp open-switch/src/core/rack.hpp open-switch/src/core/network.hpp $(PACKED_HEADERS) driver/linux/src/core/submit.hpp
 	$(CXX) $(CXXFLAGS) -std=c++17 $(INCLUDES) $< $(FABRIC) $(DEVICE) $(RTL_SEARCH) -o $@
 cluster: build/cluster
 	build/cluster

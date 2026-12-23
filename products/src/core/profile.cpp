@@ -3,6 +3,8 @@
 #include "config.hpp"
 #include "hbm.hpp"
 #include <numeric>
+#include <fstream>
+#include <sstream>
 int main() try {
     cluster::Config cfg;
     npu::HBM memory(cfg.gb,cfg.id.model,true);
@@ -12,20 +14,20 @@ int main() try {
     unsigned unit=std::gcd(on,total);
     unsigned period=total/unit;
     if(period>1024) throw std::invalid_argument("power ratio requires a period over 1024 cycles");
-    std::cout<<"module chip_profile (\n"
-             <<"    input wire [31:0] tick,\n"
-             <<"    output wire ready,\n"
-             <<"    output wire [31:0] cores, contexts, packed_bits, hbm_gb, pci, chips, mhz, cap, active\n"
-             <<");\n"
-             <<"    assign ready = (tick % "<<period<<") < "<<on/unit<<";\n"
-             <<"    assign cores = "<<cfg.cores<<";\n"
-             <<"    assign contexts = "<<cfg.threads<<";\n"
-             <<"    assign packed_bits = "<<width<<";\n"
-             <<"    assign hbm_gb = "<<cfg.gb<<";\n"
-             <<"    assign pci = "<<cfg.pci<<";\n"
-             <<"    assign chips = "<<cfg.chips<<";\n"
-             <<"    assign mhz = "<<cfg.mhz<<";\n"
-             <<"    assign cap = "<<cfg.cap<<";\n"
-             <<"    assign active = "<<cfg.active<<";\n"
-             <<"endmodule\n";
+    std::ifstream input("rtl/v3.0/chip_profile.sv.in");
+    if(!input) throw std::runtime_error("missing chip profile template");
+    std::ostringstream text;
+    text<<input.rdbuf();
+    auto source=text.str();
+    auto fill=[&](const std::string& key,unsigned value) {
+        size_t at=0;
+        while((at=source.find(key,at))!=std::string::npos)
+            source.replace(at,key.size(),std::to_string(value));
+    };
+    fill("$period",period); fill("$on",on/unit);
+    fill("$cores",cfg.cores); fill("$contexts",cfg.threads); fill("$bits",width);
+    fill("$gb",cfg.gb); fill("$pci",cfg.pci); fill("$chips",cfg.chips);
+    fill("$mhz",cfg.mhz); fill("$cap",cfg.cap); fill("$active",cfg.active);
+    if(source.find('$')!=std::string::npos) throw std::runtime_error("unknown profile parameter");
+    std::cout<<source;
 } catch(const std::exception& e){ std::cerr<<e.what()<<'\n'; return 1; }
