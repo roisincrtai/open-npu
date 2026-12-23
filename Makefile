@@ -87,3 +87,10 @@ build/network: verification/src/core/network.cpp $(RUNTIME_DEPS) $(FABRIC) open-
 network: build/network
 	./build/network
 verify: network
+
+.PHONY: miira
+build/miira-xs: miira/src/core/fixture.cpp miira/src/core/lattice.hpp $(RUNTIME_DEPS)
+	$(CXX) $(CXXFLAGS) -std=c++17 $(INCLUDES) $< $(RUNTIME) $(DEVICE) -o $@
+miira: build/miira-xs
+	$(PYTHON) -m unittest verification.test_miira -v
+verify: miira
