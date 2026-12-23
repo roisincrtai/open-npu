@@ -2,3 +2,16 @@
 __pycache__/
 *.py[cod]
 .DS_Store
+/.venv/
+/obj_dir/
+*.vcd
+*.fst
+*.vvp
+*.bit
+*.config.tmp
+*.svf
+.pytest_cache/
+.coverage
+*.egg-info/
+.vscode/
+.idea/

@@ -14,4 +14,4 @@ Every hardware package must include a PROVENANCE.md alongside its sources. Recor
 
 Run `make test` and update the executable examples and specifications together when changing command semantics. Include a failing case for each corrected defect.
 
-Proposed license choices are CERN-OHL-P-2.0 or CERN-OHL-S-2.0 for hardware, Apache-2.0 for software and CC BY 4.0 for documentation. These are candidates pending a project decision.
+See [LICENSE.md](LICENSE.md) for the non-commercial terms. Keep the Miira submodule read-only.

@@ -1,6 +1,16 @@
 # Open-NPU
 
-I started Open-NPU to challenge the growing dominance of NVIDIA and Anthropic in AI, with the initial goal of building an open-source processor that rivals NVIDIA’s A100 and H100 GPUs in inference performance.
+We launched this project to challenge the rise of an **AI oligarchy** dominated by NVIDIA and Anthropic. Our mission is to democratize AI computing by developing an open-source NPU/GPU, with the initial goal of matching the performance of NVIDIA’s A100 and H100 GPUs.
+
+## Get the source
+
+```sh
+git clone --recurse-submodules git@github.com:roisincrtai/open-npu.git
+cd open-npu
+git -C miira-llm remote set-url --push origin disabled://read-only
+```
+
+For an existing checkout run `git submodule update --init --recursive`. Miira is a pinned, read-only workload dependency. Never edit or push it from Open-NPU. Git stores the pinned revision and fetch URL. The push guard is local to each clone.
 
 **v0.1 runs on a workstation.** It specifies a RISC-V control plane and an independent tensor command set. A Python mathematical model and a C++ functional simulator execute the same quantized linear layer. The example uses synthetic data. Miira LLM is the intended first model integration.
 
@@ -32,4 +42,4 @@ The [tests](verification/functional/) cover the binary format, every signed INT8
 - [Feasibility study](research/README.md) separates the first FPGA experiment from the long-term ASIC goals.
 - [Contribution and provenance rules](CONTRIBUTING.md) cover independent implementation and evidence for hardware packages.
 
-The project intends to publish hardware, software and documentation under open licenses. License selection is pending. This snapshot makes no license grant.
+The current release is [source-available for non-commercial use](LICENSE.md). The mission describes our ambition. Commercial use restrictions fall outside the [Open Source Definition](https://opensource.org/osd).
