@@ -94,3 +94,12 @@ build/miira-xs: miira/src/core/fixture.cpp miira/src/core/lattice.hpp $(RUNTIME_
 miira: build/miira-xs
 	$(PYTHON) -m unittest verification.test_miira -v
 verify: miira
+
+.PHONY: budget
+build/budget: asic/src/core/main.cpp asic/src/core/budget.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -std=c++17 $< -o $@
+budget: build/budget
+	./build/budget
+	$(PYTHON) -m unittest verification.test_budget -v
+verify: budget
