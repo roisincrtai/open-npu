@@ -98,6 +98,20 @@ int main() try {
         std::cout<<"PASS compiled FPGA UART upload, readback and download, 25 MHz / 115200 baud\n";
         return 0;
     }
+    if(mode=="image-test") {
+        std::ifstream in(path,std::ios::binary);
+        std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)),{});
+        if(bytes.size()!=8193+16 || bytes[8192]!=4) throw std::runtime_error("bad projection image");
+        UART board("board-rtl");
+        // Unused descriptor slots need no initialization. Every meaningful
+        // byte enters via the physical RX signal and is read back over TX.
+        for(unsigned i=0;i<bytes.size();++i)
+            if(i<32*5 || i>=8192) board.put(i,bytes[i]);
+        if(board.execute()!=0xa5 || board.get(8193)!=6 || board.get(8194)!=254)
+            throw std::runtime_error("compiled serial projection mismatch");
+        std::cout<<"PASS oncc FPGA image -> serial loader -> fused projection -> TX [6,-2]\n";
+        return 0;
+    }
     if(mode=="board-test") {
         UART board("board-rtl");
         // Program a LOAD, a signed INT8 GEMM and a STORE over the actual RX pin.

@@ -33,7 +33,7 @@ void Module::instantiate(const string& type,const string& id,string ports_text) 
     if (child.size()!=connected.size()) throw std::invalid_argument("missing connection "+id);
     instances[id]=type;
     auto call=[&](string action) {
-        return native ? "rtl_"+type+"_"+action+"(&"+netref(id)+");" : id+"."+action+"();";
+        return native ? "rtl_"+type+"_"+action+"(&"+netref(id)+");" : netref(id)+"."+action+"();";
     };
     comb.push_back(call("eval"));
     for (const auto& net:outputs) driven.insert(net);

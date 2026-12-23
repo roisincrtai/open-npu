@@ -17,5 +17,5 @@ int main() {
     uint8_t input[16]={2,253,4,1,255,2,0,0,2,0,0,0,255,255,255,255};
     assert(oncc_launch(input,15,submit)==-1 && oncc_launch(input,16,nullptr)==-1);
     assert(oncc_launch(input,16,submit)==0 && input[0]==6 && input[1]==254);
-    std::cout<<"PASS LLVM launch, RTL fused projection, ties and bounds\n";
+    std::cout<<"PASS native launch, RTL fused projection, ties and bounds\n";
 }

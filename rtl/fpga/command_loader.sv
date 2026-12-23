@@ -10,6 +10,9 @@ module command_loader (
 );
     // Idle, count, fetch, offer, execute, success, failure.
     logic [2:0] phase;
+    logic buffered;
+    wire count_ready = phase == 1 && buffered;
+    wire data_ready = phase == 2 && buffered;
     logic [7:0] entry;
     logic [7:0] final_entry;
     logic [4:0] offset;
@@ -33,11 +36,14 @@ module command_loader (
     wire dma_outside = (op == 1 && (64'd0 + a + m > 57343)) || (op == 2 && (64'd0 + dst + m > 57343));
     wire unsupported = op == 7 || op == 8 || dma_outside;
     always_ff @(posedge clk) begin
-        if (phase == 1) final_entry <= data;
-        if (phase == 1) phase <= 2;
-        if (phase == 2) words[field] <= assembled;
-        if (phase == 2) offset <= offset + 1;
-        if (phase == 2 && offset == 31) phase <= 3;
+        // Hold the byte address for issue and capture on consecutive edges.
+        if (phase == 1 || phase == 2) buffered <= !buffered;
+        if (reset || run) buffered <= 0;
+        if (count_ready) final_entry <= data;
+        if (count_ready) phase <= 2;
+        if (data_ready) words[field] <= assembled;
+        if (data_ready) offset <= offset + 1;
+        if (data_ready && offset == 31) phase <= 3;
         if (valid && ready) phase <= last ? 4 : 2;
         if (valid && ready) entry <= entry + 1;
         if (executing && completed) phase <= 5;

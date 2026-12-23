@@ -1,4 +1,4 @@
-// FPGA staging RAM with a second port for chip commands and DMA. 25 MHz clock, 115200 baud, 8N1.
+// FPGA staging RAM shared between the UART, loader and DMA. 25 MHz clock, 115200 baud, 8N1.
 // Request 0x57 address_hi address_lo data or 0x52 address_hi address_lo.
 // Each write returns ACK (6). A read returns one byte.
 module fpga_uart (
@@ -20,7 +20,7 @@ module fpga_uart (
     logic [1:0] phase;
     logic writing;
     logic [15:0] address;
-    logic [7:0] mem [0:65535];
+    logic returning;
     logic [9:0] txword;
     logic [8:0] divider;
     logic [3:0] left;
@@ -34,10 +34,15 @@ module fpga_uart (
     wire [15:0] location = (address & 65280) | data;
     wire locked = status == 1;
     assign run = command && data == 71 && !locked;
-    assign chip_q = mem[chip_addr];
+    wire ram_write = !reset && (locked ? chip_write : store);
+    wire [15:0] ram_addr = locked ? chip_addr : store ? address : location;
+    wire [7:0] ram_data = locked ? chip_data : data;
+    staging_ram image (
+        .clk(clk), .write_en(ram_write), .addr(ram_addr), .data(ram_data), .q(chip_q)
+    );
     wire query = command && data == 83;
-    wire respond = store || fetch || query || (command && data == 71);
-    wire [7:0] reply = query ? status : locked ? 21 : store || run ? 6 : mem[location];
+    wire respond = store || returning || (fetch && locked) || query || (command && data == 71);
+    wire [7:0] reply = query ? status : locked ? 21 : store || run ? 6 : chip_q;
     assign tx = left == 0 ? 1 : txword[0];
     always_ff @(posedge clk) begin
         if (!reset) sync1 <= rx;
@@ -54,8 +59,8 @@ module fpga_uart (
         if (valid && phase == 1) phase <= 2;
         if (valid && phase == 2) address <= location;
         if (valid && phase == 2) phase <= writing ? 3 : 0;
-        if (store && !reset && !locked) mem[address] <= data;
-        if (chip_write && !reset && locked) mem[chip_addr] <= chip_data;
+        if (!reset) returning <= fetch && !locked;
+        if (reset) returning <= 0;
         if (store || (complete && !sync2)) phase <= 0;
         if (respond) txword <= 512 | (reply << 1);
         if (respond) left <= 10;

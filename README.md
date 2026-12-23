@@ -15,7 +15,7 @@ The [non-commercial licenses](LICENSE.md) make this release source-available.
 
 ## Build and verify
 
-Build with Make, C++17, Clang/LLVM and Git. The build uses no third-party EDA tools or IP cores.
+Build with Make, C11, C++17 and Git. The build uses no third-party EDA tools or IP cores.
 
 ```sh
 git clone git@github.com:roisincrtai/open-npu.git
@@ -24,7 +24,7 @@ make submodules
 make firmware compile
 make -j4 test
 ```
-The [oncc operator compiler](oncc/README.md) emits device commands directly with `make oncc-device`. Only native host launcher generation requires Clang/LLVM. The [RTL compiler](verilog/README.md) builds the hardware from SystemVerilog and the assembled RV32 monitor.
+The [oncc operator compiler](oncc/README.md) emits native ARM64 and x86-64 launch objects, assembly, device queues and serial FPGA images directly. Run `make oncc-test` to exercise all four output modes. The [RTL compiler](verilog/README.md) builds the hardware from SystemVerilog and the assembled RV32 monitor.
 
 ## Run a trained language model
 

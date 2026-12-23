@@ -270,3 +270,14 @@ eval-haps200: peer-test rack-test network
 	@echo 'HAPS-200 portable RTL passed. Partition mapping and physical test pending.'
 fpga-eval: eval-vpk180 eval-agilex7 eval-haps200
 verify: fpga-eval
+
+.PHONY: fpga-rtl bram-test
+fpga-rtl: build/fpga/opennpu.sv
+build/fpga/opennpu.sv: rtl/files.f $(RTL)
+	mkdir -p $(@D)
+	cat $(RTL) > $@.tmp
+	mv $@.tmp $@
+bram-test: build/chip.o tests/rtl/bram.cpp
+	$(CXX) $(CXXFLAGS) -std=c++17 -UNDEBUG -Ibuild tests/rtl/bram.cpp build/chip.o -o build/bram-test
+	build/bram-test
+fpga-eval: fpga-rtl bram-test

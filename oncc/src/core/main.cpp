@@ -1,57 +1,70 @@
 #include "frontend.hpp"
-#include "llvm.hpp"
-#include <cstdio>
+#include "native.hpp"
+#include <filesystem>
 #include <fstream>
-#include <sys/wait.h>
-#include <unistd.h>
 
-static void codegen(const std::string& ir,const std::string& output,bool assembly) {
-    // Anonymous temporary input. Never pass filenames to a command shell.
-    auto file=std::tmpfile();
-    if(!file || std::fwrite(ir.data(),1,ir.size(),file)!=ir.size())
-        throw std::runtime_error("cannot stage LLVM IR");
-    std::rewind(file);
-    auto pid=fork();
-    if(pid==0) {
-        if(dup2(fileno(file),STDIN_FILENO)<0) _exit(126);
-        execlp("clang","clang","-x","ir","-O2","-Wno-override-module",assembly?"-S":"-c",
-               "-","-o",output.c_str(),(char*)nullptr);
-        _exit(127);
-    }
-    std::fclose(file);
-    int status=0;
-    if(pid<0 || waitpid(pid,&status,0)!=pid || !WIFEXITED(status) || WEXITSTATUS(status))
-        throw std::runtime_error("LLVM code generation failed");
+static oncc::Bytes board_image(const oncc::Program& program,const std::string& path) {
+    if(program.image_bytes>65536-8193 || program.commands.empty() || program.commands.size()>256)
+        throw std::invalid_argument("kernel exceeds serial board capacity");
+    std::ifstream input(path,std::ios::binary|std::ios::ate);
+    if(!input || input.tellg()!=std::streamoff(program.image_bytes))
+        throw std::invalid_argument("expected "+std::to_string(program.image_bytes)+" input image bytes");
+    auto bytes=oncc::queue_bytes(program);
+    bytes.resize(8192);
+    bytes.push_back(uint8_t(program.commands.size()-1));
+    bytes.resize(8193+program.image_bytes);
+    input.seekg(0);
+    if(!input.read(reinterpret_cast<char*>(bytes.data()+8193),program.image_bytes))
+        throw std::runtime_error("cannot read board input");
+    return bytes;
 }
+
 int main(int argc,char** argv) try {
-    std::string src,out,mode;
+    std::string src,out,mode,arch,image;
     for(int i=1;i<argc;++i) {
         std::string arg=argv[i];
+        auto value=[&]()->std::string {
+            if(++i>=argc || !*argv[i]) throw std::invalid_argument("missing value for "+arg);
+            return argv[i];
+        };
         if(arg=="--help") {
-            std::cout<<"oncc [-c|-S|--emit-llvm|--device-only] [-o OUTPUT] INPUT.on\n";
+            std::cout<<"oncc [-c|-S|--device-only|--fpga-image DATA] [--target ARCH] [-o OUTPUT] INPUT.on\n"
+                     <<"ARCH: arm64-macos, x86_64-macos, aarch64-linux, x86_64-linux\n";
             return 0;
         }
-        if(arg=="-o" && i+1<argc && out.empty()) out=argv[++i];
-        else if((arg=="-c"||arg=="-S"||arg=="--emit-llvm"||arg=="--device-only") && mode.empty()) mode=arg;
-        else if(src.empty() && arg.at(0)!='-') src=arg;
+        if(arg=="-o" && out.empty()) out=value();
+        else if(arg=="--target" && arch.empty()) arch=value();
+        else if(arg=="--fpga-image" && mode.empty()) { mode=arg; image=value(); }
+        else if((arg=="-c"||arg=="-S"||arg=="--device-only") && mode.empty()) mode=arg;
+        else if(src.empty() && !arg.empty() && arg.front()!='-') src=arg;
         else throw std::invalid_argument("unexpected argument "+arg);
     }
     if(src.empty()) throw std::invalid_argument("missing input, use --help");
+    bool device=mode=="--device-only" || !image.empty();
+    if(device && !arch.empty()) throw std::invalid_argument("--target requires host output");
     std::ifstream input(src);
     if(!input) throw std::runtime_error("cannot open "+src);
     auto p=oncc::parse(input);
-    if(out.empty()) out=src.substr(0,src.find_last_of('.'))+
-        (mode=="--emit-llvm"?".ll":mode=="--device-only"?".queue":mode=="-S"?".s":".o");
-    if(out==src) throw std::invalid_argument("input and output must differ");
-    if(mode=="--device-only" || mode=="--emit-llvm") {
-        std::ofstream file;
-        file.exceptions(std::ios::badbit|std::ios::failbit);
-        file.open(out,std::ios::binary);
-        if(mode=="--emit-llvm") file<<oncc::llvm_ir(p);
-        else for(auto& d:p.commands) for(auto word:d)
-            for(int i=0;i<4;++i) file.put(char(word>>(8*i)));
-        file.close();
-    } else codegen(oncc::llvm_ir(p),out,mode=="-S");
+    namespace fs=std::filesystem;
+    if(out.empty()) out=fs::path(src).replace_extension(!image.empty()?".bin":device?".queue":mode=="-S"?".s":".o").string();
+    if(fs::exists(out) && (fs::equivalent(out,src) || (!image.empty() && fs::equivalent(out,image))))
+        throw std::invalid_argument("input and output must differ");
+    oncc::Bytes bytes;
+    if(!image.empty()) bytes=board_image(p,image);
+    else if(device) bytes=oncc::queue_bytes(p);
+    else {
+        auto t=oncc::target(arch);
+        auto code=t.arm?oncc::arm64(p,t):oncc::x86_64(p,t);
+        if(mode=="-S") {
+            auto listing=code.listing.str();
+            bytes.assign(listing.begin(),listing.end());
+        } else bytes=t.darwin?oncc::macho(code,t):oncc::elf(code,t);
+    }
+    std::ofstream file;
+    file.exceptions(std::ios::badbit|std::ios::failbit);
+    file.open(out,std::ios::binary);
+    file.write(reinterpret_cast<const char*>(bytes.data()),bytes.size());
+    file.close();
     std::cout<<out<<"   commands="<<p.commands.size()<<" image="<<p.image_bytes
              <<" rhs="<<p.rhs_offset<<" bias="<<p.bias_offset<<" output="<<p.output_bytes<<'\n';
 } catch(const std::exception& e){std::cerr<<"oncc: "<<e.what()<<'\n';return 1;}

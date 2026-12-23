@@ -74,7 +74,7 @@ int main() {
     r.submit({3,4,0,1,1,1,1});
     r.submit({2,0,4,0,4},true);
     r.wait();
-    assert(r.read(mem)==6 && r.read(8)==100 && r.read(16)==6 && r.read(20)==1);
+    assert(r.read(mem)==6 && r.read(8)==119 && r.read(16)==6 && r.read(20)==1);
     r.write(mem,0); assert(r.d.error && r.read(mem)==6);
     r.write(12,1);
     r.write(mem,0x01010101);
@@ -85,5 +85,5 @@ int main() {
     r.wait();
     assert(r.read(mem)==0xfffffff8 && r.read(mem+4)==0xffffffff);
     assert(r.read(16)==16 && r.read(20)==1);
-    std::cout<<"PASS PCIe BAR, byte enables, malformed TLPs, stalled completions, 100-cycle banked GEMM and signed DOT\n";
+    std::cout<<"PASS PCIe BAR, byte enables, malformed TLPs, stalled completions, 119-cycle banked GEMM and signed DOT\n";
 }

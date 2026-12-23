@@ -12,7 +12,7 @@ int main() {
         while (ticks<1000) {
             board.eval();
             if (board.finished) break;
-            if (inject && board.launch && board.index==4) board.dut.local_ram.mem.at(14)^=1;
+            if (inject && board.launch && board.index==4) board.dut.block_ram.ram0.at(14)^=1;
             board.edge();
             ++ticks;
         }

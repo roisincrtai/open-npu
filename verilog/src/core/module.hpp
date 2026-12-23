@@ -13,7 +13,7 @@ struct Net {
 
 class Module {
     bool native;
-    string netref(const string& id) const {return native ? "s->"+id : id;}
+    string netref(const string& id) const {return native ? "s->"+id : "this->"+id;}
     string emit_native() const;
     std::map<string, Net> nets;
     std::vector<string> comb, sample, commit;

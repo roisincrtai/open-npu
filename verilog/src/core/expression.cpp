@@ -35,7 +35,7 @@ string Module::expression(string text) {
                     depths.push_back(net.depth);
                     t=netref(t)+"[rtl_index(";
                     text.erase(0,1);
-                } else t += ".at";
+                } else t = netref(t)+".at";
             } else if (!text.empty() && text[0]=='[') {
                 if (!regex_search(text, m, select, std::regex_constants::match_continuous))
                     throw std::invalid_argument("constant bit range required");

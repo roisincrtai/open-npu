@@ -38,7 +38,8 @@ module ulx3s (
     wire [31:0] rom7 = 32'hffffffff;
     wire [31:0] rom = host_addr[4:2] == 0 ? rom0 : host_addr[4:2] == 1 ? rom1 : host_addr[4:2] == 2 ? rom2 : host_addr[4:2] == 3 ? rom3 : host_addr[4:2] == 4 ? rom4 : host_addr[4:2] == 5 ? rom5 : host_addr[4:2] == 6 ? rom6 : rom7;
     wire [7:0] host_byte = rom >> (host_addr[1:0] * 8);
-    npu_soc dut (.clk(clk), .reset(reset), .ready(ready), .count(count), .op(op), .dst(dst), .a(a), .b(b), .m(m), .n(n), .k(k), .scale(scale), .host_byte(host_byte), .pc(pc), .trap(trap), .busy(busy), .done(done), .launch(launch), .finished(finished), .index(index), .host_addr(host_addr), .store_host(store_host), .read_host(read_host), .byte_out(byte_out), .mac_step(mac_step), .state(state));
+    wire use_bram = 1;
+    npu_soc dut (.bram(use_bram),.clk(clk), .reset(reset), .ready(ready), .count(count), .op(op), .dst(dst), .a(a), .b(b), .m(m), .n(n), .k(k), .scale(scale), .host_byte(host_byte), .pc(pc), .trap(trap), .busy(busy), .done(done), .launch(launch), .finished(finished), .index(index), .host_addr(host_addr), .store_host(store_host), .read_host(read_host), .byte_out(byte_out), .mac_step(mac_step), .state(state));
     wire [7:0] expected = host_addr == 0 ? 251 : host_addr == 1 ? 255 : host_addr == 2 ? 12 : host_addr == 3 ? 18 : host_addr == 4 ? 253 : 248;
     logic failed;
     logic [3:0] checked;

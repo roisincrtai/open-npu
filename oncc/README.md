@@ -1,6 +1,6 @@
 # oncc
 
-The OpenNPU operator compiler accepts a single kernel per source file. The C++ front end checks shapes and assigns scratchpad addresses. The [lowering pass](src/core/lowering.hpp) is shared with the PyTorch runtime. The compiler writes a device queue directly in C++17. It has no LLVM library dependency.
+The OpenNPU operator compiler accepts a single kernel per source file. The C++ front end checks shapes and assigns scratchpad addresses. The [lowering pass](src/core/lowering.hpp) is shared with the PyTorch runtime. The compiler generates machine code, assembly, device queues and FPGA job images in C++17. It runs without a system assembler, compiler subprocess or LLVM library.
 
 ## Standalone device compilation
 
@@ -14,14 +14,27 @@ A C++17 compiler builds `build/oncc`. Once built, the executable needs only the 
 
 ## Host launcher
 
-The default mode and `-c` produce a host object. The `-S` option produces host assembly. These modes invoke Clang. The `--emit-llvm` option writes textual [LLVM IR](https://llvm.org/docs/LangRef.html) for the host launch function directly, without invoking Clang. The separation of host and device outputs follows the [nvcc driver model](https://docs.nvidia.com/cuda/cuda-compiler-driver-nvcc/index.html). The source language is specific to OpenNPU.
+The [AArch64](src/core/arm64.cpp) and [x86-64](src/core/x86_64.cpp) encoders emit position-independent instructions. The launch function checks the buffer and callback, computes a PC-relative pointer to the embedded queue and tail-calls the transport. The queue stays in the same section, so the object needs no relocations. The [Mach-O](src/core/macho.cpp) and [ELF64](src/core/elf.cpp) writers serialize the headers, section tables and exported symbol directly.
+
+The default mode and `-c` produce a relocatable host object. Use `-S` for assembly. The default target follows the host. Cross targets are `arm64-macos`, `x86_64-macos`, `aarch64-linux` and `x86_64-linux`. Link the resulting object into a host application with its usual linker. The previous LLVM IR output option has been removed.
 
 ```sh
 make oncc-test
 build/oncc -c oncc/examples/projection.on -o build/projection.o
 build/oncc -S oncc/examples/projection.on -o build/projection.s
-build/oncc --emit-llvm oncc/examples/projection.on -o build/projection.ll
+build/oncc --target aarch64-linux -c oncc/examples/projection.on -o build/linux.o
 ```
+
+## FPGA image
+
+```sh
+make oncc-fpga-test
+build/oncc --fpga-image build/standalone.in oncc/examples/projection.on -o build/projection.bin
+```
+
+The [serial board](../rtl/fpga/TRANSFER.md) takes a job image with descriptors at byte 0, count minus one at 8192 and the input buffer at 8193. Supply the exact image size reported by `--device-only`, including space for output. The 57,343-byte limit belongs to the staging RAM. This file is loaded after FPGA configuration.
+
+## Operator language
 
 | Syntax | Result |
 |---|---|

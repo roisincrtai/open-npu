@@ -80,7 +80,7 @@ void Module::parse(string line) {
         sample.push_back(word+"d"+suffix+" = "+flag+" ? ("+expression(m[4])+") & "+mask(net.width)+" : 0u;");
         if (net.depth) {
             sample.push_back(word+"a"+suffix+" = "+flag+" ? ("+expression(m[3])+") : 0u;");
-            id = native ? netref(id)+"[rtl_index(a"+suffix+","+std::to_string(net.depth)+")]" : id+".at(a"+suffix+")";
+            id = native ? netref(id)+"[rtl_index(a"+suffix+","+std::to_string(net.depth)+")]" : netref(id)+".at(a"+suffix+")";
         } else id=netref(id);
         commit.push_back("if ("+flag+") "+id+" = d"+suffix+";");
         return;
@@ -101,12 +101,12 @@ string Module::emit() const {
     out << "    void eval() {\n";
     if (!feedback.empty()) {
         out << "        for (unsigned settle=0;;++settle) {\n";
-        for (auto& id:feedback) out << "        auto prev_" << id << " = " << id << ";\n";
+        for (auto& id:feedback) out << "        auto prev_" << id << " = " << netref(id) << ";\n";
     }
     for (const auto& line : comb) out << "        " << line << "\n";
     if (!feedback.empty()) {
         out << "        if (true";
-        for (auto& id:feedback) out << " && prev_" << id << "==" << id;
+        for (auto& id:feedback) out << " && prev_" << id << "==" << netref(id);
         out << ") break;\n        if (settle>" << comb.size()
             << ") throw std::runtime_error(\"unstable combinational feedback\");\n        }\n";
     }

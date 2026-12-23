@@ -4,6 +4,8 @@ rtl/control/descriptor_guard.sv
 rtl/control/sequencer.sv
 rtl/control/cluster_dispatch.sv
 rtl/memory/scratch.sv
+rtl/fpga/scratch_bram.sv
+rtl/fpga/staging_ram.sv
 rtl/compute/mac.sv
 rtl/compute/requant.sv
 rtl/compute/tensor_lane.sv
@@ -42,3 +44,5 @@ rtl/fpga/command_loader.sv
 rtl/fpga/opennpu_board.sv
 rtl/memory/external_dma.sv
 rtl/fpga/evaluation.sv
+rtl/fpga/axi_master.sv
+rtl/fpga/opennpu_axi.sv

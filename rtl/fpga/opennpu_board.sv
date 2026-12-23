@@ -5,7 +5,11 @@ module opennpu_board (
     output wire tx,
     output wire [7:0] led
 );
-    wire reset = !reset_n;
+    logic reset_pipe, released;
+    wire reset = !reset_n || !released;
+    // Assert reset immediately at the next clock. Release after two clocks.
+    logic fetched;
+    wire need_image, permit;
     wire [15:0] loader_addr;
     wire [31:0] addr;
     wire [7:0] input_byte, output_byte;
@@ -36,8 +40,11 @@ module opennpu_board (
     wire low = 0;
     wire [7:0] idle_data = 0;
     wire [3:0] lanes = 1;
-    opennpu die (
-        .clk(clk), .reset(reset_chip), .host_ready(execute), .cmd_valid(valid),
+    assign need_image = execute && pending && !writing;
+    assign permit = execute && (!need_image || fetched);
+    wire use_bram = 1;
+    opennpu die (.bram(use_bram),
+        .clk(clk), .reset(reset_chip), .host_ready(permit), .cmd_valid(valid),
         .dma_pending(pending), .dma_writing(writing), .dma_length(length),
         .cmd_last(last), .cmd_op(op), .cmd_dst(dst), .cmd_a(a),
         .cmd_b(b), .cmd_m(m), .cmd_n(n), .cmd_k(k), .cmd_shift(shift),
@@ -51,4 +58,12 @@ module opennpu_board (
         .rx_valid(low), .rx_symbols(idle_data), .rx_width(lanes), .rx_ready(rx_ready),
         .sent(sent), .consumed(consumed)
     );
+    always_ff @(posedge clk) begin
+        if (reset_n) reset_pipe <= 1;
+        if (reset_n) released <= reset_pipe;
+        if (!reset_n) reset_pipe <= 0;
+        if (!reset_n) released <= 0;
+        if (need_image) fetched <= 1;
+        if (load || !need_image || reset) fetched <= 0;
+    end
 endmodule

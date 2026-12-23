@@ -14,6 +14,14 @@ Start at [opennpu.sv](opennpu.sv). The chip accepts a complete descriptor on eac
 | Rack | [Source arbitration](switch/open_switch.sv), [PCIe windows](switch/pcie_ntb.sv), [rack crossbar](switch/rack_switch.sv), [egress](switch/rack_arbiter.sv) |
 | FPGA | [External memory](fpga/evaluation.sv), [serial board](fpga/opennpu_board.sv), [ULX3S fixed test](fpga/ulx3s.sv) |
 
+## FPGA implementation
+
+Run `make fpga-rtl` to assemble the ROM and produce `build/fpga/opennpu.sv` locally. The source includes the default packed INT8 lane. Pick a top below. The FPGA tops tie `bram` high, selecting [four synchronous byte banks](fpga/scratch_bram.sv) with registered read data. Reads hold until the consuming engine advances. The direct host model ties it low for the combinational-read configuration. Keep this selector constant throughout operation.
+
+- [opennpu_axi](fpga/opennpu_axi.sv) connects the external memory window to a [64-bit AXI4 master](fpga/axi_master.sv). Use one clock domain, a common reset and an external memory controller. Transfers have one beat, one outstanding address and independent AW and W handshakes. Read errors, missing RLAST and write errors fault the DMA.
+- [opennpu_board](fpga/opennpu_board.sv) runs from a 25 MHz clock, active-low reset and 115200 baud UART. The [staging memory](fpga/staging_ram.sv) is a single synchronous port shared between upload, the descriptor loader and DMA. The serial pins and status LEDs are the only other board signals.
+- `make oncc-fpga-test` drives both tops with the same fused projection. `make bram-test` checks stalls, reset, all byte lanes and wide reductions at the top of memory.
+
 ## Top levels
 
 - `opennpu` has one full-duplex peer port, external byte DMA and eight 32-bit descriptor fields. [The command ISA](../specifications/npu-isa/README.md) defines all nine operations. `make peer-test` wires two chips together and checks actual result bytes. The node topology test separately connects 120 pairs of directional links. A complete 15-port physical chip is pending.

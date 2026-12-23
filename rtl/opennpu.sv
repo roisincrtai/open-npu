@@ -1,7 +1,7 @@
 // OpenNPU compute chip. External memory and open-link use independent
 // handshakes. All state changes on clk. Hold IDs and tx_lanes through a job.
 module opennpu (
-    input wire clk, reset, host_ready,
+    input wire clk, reset, host_ready, bram,
     output wire dma_pending, dma_writing,
     output wire [31:0] dma_length,
     input wire cmd_valid, cmd_last,
@@ -35,6 +35,7 @@ module opennpu (
         .consumed(consumed)
     );
     chip compute (
+        .bram(bram),
         .clk(clk), .reset(reset), .host_ready(host_ready), .peer_can_send(space),
         .dma_pending(dma_pending), .dma_writing(dma_writing), .dma_length(dma_length),
         .peer_has_data(available), .peer_in(peer_in), .peer_push(push), .peer_pop(pop),
