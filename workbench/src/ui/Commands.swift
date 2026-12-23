@@ -6,9 +6,12 @@ struct Command: Identifiable {
     let symbol: String
     let detail: String
     static let all = [
+        .cluster,
         .verify,
         .full,
         .compile,
+        Command(id: "firmware", title: "Firmware ROM", symbol: "memorychip",
+                detail: "Assemble the RV32 monitor and inspect the generated instruction ROM."),
         .cpu,
         Command(id: "tile", title: "Tensor tile", symbol: "square.grid.3x3",
                 detail: "Check partial tiles, stalls and integer wraparound."),
@@ -22,8 +25,10 @@ struct Command: Identifiable {
         .models,
         .torchTests,
         .llm,
+        .modelRun,
         .budget,
         .fpga,
+        .transfer,
         .a100,
         .h100,
         .demo,
@@ -39,7 +44,7 @@ struct Command: Identifiable {
             .deletingLastPathComponent().deletingLastPathComponent()
     }()
 
-    func task(files: [String] = []) -> Process {
+    func task(files: [String] = [], settings: [String:String] = [:]) -> Process {
         let process = Process()
         process.currentDirectoryURL = Self.root
         process.executableURL = URL(fileURLWithPath: "/usr/bin/make")
@@ -57,7 +62,7 @@ struct Command: Identifiable {
             env["NPU_PRODUCT"] = files[0]
             env["NPU_MODEL"] = files[1]
         }
-        process.environment = env
+        process.environment = env.merging(settings) { _, value in value }
         return process
     }
 }

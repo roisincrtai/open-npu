@@ -18,7 +18,7 @@ product:
 	@case "$(PRECISION)" in 1|1.58|4|8|16|32) ;; *) echo "Invalid precision" >&2; exit 2 ;; esac
 	$(MAKE) $(OUT)/check
 	$(OUT)/check
-products: floats
+products: floats $(foreach f,$(FORMATS),build/products/$(f)/product.hpp)
 	@set -e; for width in $(FORMATS); do $(MAKE) product PRECISION=$$width; done
 build/floats: verification/src/core/floats.cpp build/rtl.hpp
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 -Ibuild $< -o $@

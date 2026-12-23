@@ -180,7 +180,7 @@ static void detach(struct pci_dev *pci)
     ida_free(&indices, dev->index);
     kref_put(&dev->refs, free_chip);
 }
-static const struct pci_device_id ids[] = { { PCI_DEVICE(ONPU_VENDOR,ONPU_DEVICE) }, {} };
+static const struct pci_device_id ids[] = { { PCI_DEVICE(ONPU_VENDOR,PCI_ANY_ID) }, {} };
 MODULE_DEVICE_TABLE(pci, ids);
 static struct pci_driver onpu_driver = {
     .name="opennpu", .id_table=ids, .probe=probe, .remove=detach

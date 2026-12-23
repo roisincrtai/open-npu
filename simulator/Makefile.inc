@@ -29,3 +29,29 @@ mutation: build/baseline build/mutation/check build/latency/check
 	build/baseline
 	build/mutation/check
 	build/latency/check
+
+.PHONY: cluster cluster-test
+PACKED_HEADERS := $(foreach f,$(FORMATS),build/products/$(f)/product.hpp)
+# Build distinct generated modules alongside the queue controller.
+build/products/%/product.hpp: build/generate build/npu-vlog
+	mkdir -p $(@D)
+	build/generate $* >$(@D)/product.sv
+	build/npu-vlog $(@D)/product.sv >$@.tmp
+	mv $@.tmp $@
+build/cluster: $(SIM_SOURCE)/cluster.cpp $(SIM_SOURCE)/config.hpp $(SIM_SOURCE)/precision.hpp $(SIM_SOURCE)/socket.hpp $(DEVICE_DEPS) $(FABRIC) $(PACKED_HEADERS) driver/linux/src/core/submit.hpp
+	$(CXX) $(CXXFLAGS) -std=c++17 $(INCLUDES) $< $(FABRIC) $(DEVICE) $(RTL_SEARCH) -o $@
+cluster: build/cluster
+	build/cluster
+cluster-test: build/cluster
+	NPU_SERVERS=8 NPU_CHIPS=16 NPU_CORES=2 NPU_THREADS=2 NPU_MW=250 build/cluster
+	@set -e; for width in $(FORMATS); do NPU_PRECISION=$$width build/cluster; done
+	@for bad in NPU_CHIPS=17 NPU_SERVERS=9 NPU_PCI=ffff NPU_PRECISION=2 NPU_MW=0; do if env $$bad build/cluster; then exit 1; fi; done
+verify: cluster-test
+.PHONY: transfer uart-test
+build/transfer: fpga/src/core/transfer.cpp build/rtl.hpp
+	$(CXX) $(CXXFLAGS) -std=c++17 -Ibuild $< -o $@
+transfer: build/transfer
+	build/transfer
+uart-test: build/transfer
+	FPGA_MODE=test build/transfer
+verify: uart-test

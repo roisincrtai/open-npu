@@ -19,8 +19,9 @@ inline void check(int result) {
 }
 struct Socket {
     int fd;
-    explicit Socket(int handle=socket(AF_UNIX,SOCK_STREAM,0)):fd(handle) {
+    explicit Socket(int handle=socket(AF_UNIX,SOCK_STREAM,0),bool timed=true):fd(handle) {
         check(fd);
+        if(!timed) return;
         timeval timeout{90,0};
         check(setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof timeout));
         check(setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,&timeout,sizeof timeout));

@@ -32,7 +32,7 @@ The local DMA stages weights and activations. Later versions should reserve spac
 
 ## Executable scope
 
-The workstation model implements one queue, one local memory and one external byte array. A projection executes LOAD, GEMM, ADD, REQUANT and STORE. A single input row gives a matrix-vector workload. The original Python encoder rejects projections that do not fit. The C++ runtime tiles rows and columns across submissions. It requires the reduction to fit locally. The functional simulator models visible results and faults without simulating the CPU, individual lanes, concurrency or elapsed cycles.
+The workstation model implements one queue, one local memory and one external byte array. A projection executes LOAD, GEMM, ADD, REQUANT and STORE. A single input row gives a matrix-vector workload. The C++ projection compiler rejects tiles that exceed local capacity. The runtime tiles rows and columns. The LibTorch bridge also splits the reduction. The simulator clocks the RV32 controller, assembled monitor and data path in one structural RTL hierarchy. A separate functional implementation is used only for verification.
 
 ## Milestones and acceptance evidence
 

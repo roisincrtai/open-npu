@@ -14,7 +14,7 @@ REQUANT computes the nearest integer to the signed input divided by 2 raised to 
 | 255 | 1 | 128 | 127 |
 | −2147483648 | 31 | −1 | −1 |
 
-The Python reference uses unbounded products, modular reduction and floor division. C++ accumulates in unsigned words and rounds the absolute magnitude. These different formulations allow differential checks on negative ties and extreme values.
+The independent C++ reference uses unsigned modular accumulation and rounds the absolute magnitude. Tests compare output bytes from the compiled RTL against that reference, including negative ties and extreme values.
 
 ## Future formats
 

@@ -22,18 +22,21 @@ struct Workbench: App {
     }
 
     var body: some Scene {
-        Window("Open-NPU", id: "workbench") { Console().frame(minWidth: 900, minHeight: 610).background(WindowControls()) }
+        Window("Open-NPU", id: "workbench") { Console().frame(minWidth: 980, minHeight: 680).background(WindowControls()) }
             .windowStyle(.titleBar)
             .windowToolbarStyle(.expanded)
     }
 }
 
 struct Console: View {
+    @State private var inference = InferenceSettings()
+    @State private var config = ClusterSettings()
+    @State private var transfer = TransferSettings()
     @State private var productID = "OpenNPU"
     @State private var modelID = "Micro-8x8"
     @State private var precision = "All"
     @State private var files: [String] = []
-    @State private var selected: String? = "verify"
+    @State private var selected: String? = "cluster"
     @State private var running: String?
     @State private var logs: [String: String] = [:]
     @State private var results: [String: Int32] = [:]
@@ -60,6 +63,16 @@ struct Console: View {
                         Button("Run", systemImage: "play.fill") { launch(action) }
                             .buttonStyle(.borderedProminent).disabled(running != nil)
                             .keyboardShortcut(.return, modifiers: .command)
+                    }
+                    if action.id == "cluster" {
+                        ClusterPanel(settings: $config).disabled(running != nil)
+                        Statistics(output: logs[action.id] ?? "")
+                    }
+                    if action.id == "model-run" {
+                        ModelPanel(settings: $inference).disabled(running != nil)
+                    }
+                    if action.id == "transfer" {
+                        TransferPanel(settings: $transfer).disabled(running != nil)
                     }
                     if action.id == "compile" {
                         SourcePicker(files: $files).disabled(running != nil)
@@ -94,8 +107,15 @@ struct Console: View {
         results[command.id] = nil
         logs[command.id] = "$ build/npu " + command.id + "\n"
         let inputs = command.id == "socket-test" ? [productID, modelID] : command.id == "products" ? (precision == "All" ? [] : [precision]) : files
+        let settings: [String:String]
+        switch command.id {
+        case "cluster": settings = config.environment
+        case "transfer": settings = transfer.environment
+        case "model-run": settings = inference.environment
+        default: settings = [:]
+        }
         DispatchQueue.global().async {
-            let process = command.task(files: inputs)
+            let process = command.task(files: inputs, settings: settings)
             let pipe = Pipe()
             process.standardOutput = pipe
             process.standardError = pipe

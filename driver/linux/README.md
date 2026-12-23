@@ -1,0 +1,9 @@
+# OpenNPU Linux driver
+
+Run `make driver` against the matching Linux headers. One out-of-tree module handles every compatible revision. The driver matches the experimental vendor ID, checks the vendor capability signature and reads the ABI version. The model name and PCI device number do not select separate code paths. Commercial hardware requires allocated identifiers. Test in an isolated guest. The non-commercial module is marked proprietary, which taints the guest kernel. No host kernel module is required.
+
+The [UAPI](include/opennpu.h) defines a little-endian ABI 1. Each function has its own /dev/opennpuN with mode 0600, a mutex and one synchronous submission. ONPU_IDENTIFY returns NUL-terminated product and model fields of 32 bytes each. ONPU_SUBMIT copies at most 256 descriptors and 128 KiB of data. Endpoint hardware must validate all descriptors, contain accesses to its own window, then publish DONE or ERROR. No userspace pointer reaches PCI. A 90-second timeout disables the function until reinitialization. Hot removal invalidates outstanding handles.
+
+The mandatory PIO transport is the first PCI vendor-specific capability, length 16 or more. Offset +4 contains the ONPU_ID signature. Each dword access first writes a byte offset at +8 then reads or writes +12. The 256 KiB address map contains the registers, queue and host image at the offsets in the header. Each endpoint exposes the same contents via this indexed window. The client writes lengths and data, rings START and reads completion, cycle count and the updated image before restoring IDLE. Future devices must preserve that contract or supply a versioned extension. This baseline prioritizes interoperability. It has no DMA engine, MSI or link-rate timing model.
+
+See [the guest endpoint](../../simulator/src/Scriptable-MacVM/endpoint/README.md) for enumeration and device tests.

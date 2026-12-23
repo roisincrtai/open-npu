@@ -7,7 +7,7 @@
 #include <iostream>
 
 int main(int argc,char** argv) try {
-    if(argc!=2) throw std::invalid_argument("npu-endpoint SOCKET");
+    if(argc<2 || argc>3) throw std::invalid_argument("npu-endpoint SOCKET [SLOT]");
     signal(SIGPIPE,SIG_IGN);
     wire::Socket rtl;
     auto addr=wire::address(argv[1]);
@@ -15,7 +15,9 @@ int main(int argc,char** argv) try {
     wire::Identity id;
     rtl.receive(id);
     id.product[31]=id.model[31]=0;
-    int fd=open("/dev/opennpu-endpoint",O_RDWR|O_CLOEXEC);
+    unsigned slot=argc==3 ? std::stoul(argv[2]) : 0;
+    if(slot>15) throw std::invalid_argument("slot");
+    int fd=open(("/dev/opennpu-endpoint"+std::to_string(slot)).c_str(),O_RDWR|O_CLOEXEC);
     wire::check(fd);
     wire::check(flock(fd,LOCK_EX|LOCK_NB));
     auto bar=static_cast<uint8_t*>(mmap(nullptr,ONPU_BAR_BYTES,PROT_READ|PROT_WRITE,MAP_SHARED,fd,0));

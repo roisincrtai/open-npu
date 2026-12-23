@@ -43,5 +43,13 @@ int main() try {
     auto input=at::ones({3,5}).requires_grad_(true);
     opennpu::matmul(input,at::ones({5,2}),sim).sum().backward();
     TORCH_CHECK(input.grad().defined() && stats.products==prior);
+    torch::jit::Module fixture("Causal");
+    fixture.register_buffer("weight",at::eye(8));
+    fixture.define(R"JIT(
+        def forward(self, tokens):
+            x = torch.embedding(self.weight, tokens)
+            return torch.matmul(x, self.weight)
+    )JIT");
+    fixture.save("build/causal.pt");
     std::cout<<"PASS LibTorch graph, integer tails, broadcast, gradients, device path\n";
 } catch(const std::exception& e){std::cerr<<e.what()<<'\n'; return 1; }

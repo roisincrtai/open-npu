@@ -9,8 +9,15 @@ build/generate-llm: $(TORCH_SRC)/generate.cpp build/backend.o build/libopennpu.s
 build/torch-test: $(TORCH_DIR)/tests/test.cpp build/backend.o build/libopennpu.so
 	$(CXX) $(TORCH_FLAGS) $^ $(TORCH_LIBS) -o $@
 torch: build/backend.o build/libopennpu.so
-torch-test: build/torch-test
+build/npu-model: pytorch/backend/opennpu/src/core/run.cpp build/backend.o build/libopennpu.so
+	$(CXX) $(TORCH_FLAGS) $^ $(TORCH_LIBS) -o $@
+torch-test: build/torch-test build/npu-model
 	build/torch-test
+	build/npu-model build/causal.pt opennpu-sim 2 '1 2 3' >build/causal.log
+	test "$$(grep -c 'token=3 ' build/causal.log)" = 2
+.PHONY: model-run
+model-run: build/npu-model
+	build/npu-model "$$MODEL_PATH" "$$MODEL_BACKEND" "$$MODEL_STEPS" "$$MODEL_IDS"
 CHECKPOINT := build/models-data/tinystories/pytorch_model.bin
 .PHONY: llm llm-data torch-env full-test chip-llm
 llm-data:
@@ -20,6 +27,7 @@ llm: build/generate-llm llm-data
 chip-llm: build/generate-llm llm-data
 	build/generate-llm $(CHECKPOINT) opennpu
 torch-env:
+	@test "$$(uname -sm)" = "Darwin arm64" || { echo "Use a native LibTorch directory via LIBTORCH"; exit 1; }
 	mkdir -p build
 	curl -fsSL https://download.pytorch.org/libtorch/cpu/libtorch-macos-arm64-2.9.1.zip -o build/libtorch.zip
 	echo 'c469e516b5d970eeda294aabd1f16d9a0368931c3eed30263746f7fba7cd9b96  build/libtorch.zip' | shasum -a 256 -c -

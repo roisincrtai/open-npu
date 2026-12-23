@@ -2,7 +2,7 @@
 #include <cassert>
 #include <cstring>
 int main(int argc,char** argv) {
-    int fd=open("/dev/opennpu0",O_RDWR|O_CLOEXEC);
+    int fd=open(npu::device_path().c_str(),O_RDWR|O_CLOEXEC);
     if(fd<0) { perror("open"); return 1; }
     onpu_identity id{};
     if(ioctl(fd,ONPU_IDENTIFY,&id)) { perror("identify"); return 1; }

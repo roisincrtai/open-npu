@@ -26,6 +26,9 @@ study: cycles
 submodules:
 	sh tools/submodules.sh --setup
 
+.PHONY: firmware
+firmware: build/monitor.sv
+	cat $<
 build/npu-as: firmware/src/core/assemble.cpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -std=c++17 $< -o $@
@@ -128,7 +131,7 @@ build/budget: asic/src/core/main.cpp asic/src/core/budget.hpp
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $< -o $@
 budget: build/budget
 	./build/budget
-	@for v in 0 -1 nan 1.1; do if build/budget 64 64 1 2 400 600 $v > /dev/null 2>&1; then exit 1; fi; done
+	@for v in 0 -1 nan 1.1; do if build/budget 64 64 1 2 400 600 $$v > /dev/null 2>&1; then exit 1; fi; done
 verify: budget
 
 .PHONY: fpga

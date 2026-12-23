@@ -1,32 +1,29 @@
-# PyTorch inference
+# Native PyTorch inference
 
-Import [opennpu_sim](opennpu-sim/) to register two CPU inference backends with `torch.compile`. Both execute commands through the C++ shared library. `opennpu` runs the functional instruction simulator. `opennpu-sim` executes the same descriptors on the clocked RTL model. There is no physical device driver.
+Use LibTorch 2.9.1 on a little-endian host. On Apple silicon run `make torch-env`. Otherwise supply `LIBTORCH=/absolute/path/to/libtorch` with include and lib directories. Run `make torch-test`. The plugin uses the C++ dispatcher and the TorchScript graph API. There is no separate runtime language or device registration step.
 
-From the Open-NPU root, use `make torch-env torch` to install the pinned Python dependencies into `build/venv` using uv and build the native library. For a project-local import, add `pytorch/backend/opennpu-sim` to PYTHONPATH. Alternatively install the package with `uv pip install --python build/venv/bin/python -e pytorch/backend/opennpu-sim`. Set `OPENNPU_LIBRARY` to the absolute path of `build/libopennpu.so` if installed away from this source tree.
-
-```python
-import torch
-import opennpu_sim
-
-net = torch.nn.Sequential(torch.nn.Linear(8, 12), torch.nn.GELU(),
-                          torch.nn.Linear(12, 5)).eval()
-compiled = torch.compile(net, backend="opennpu-sim")
-with torch.inference_mode():
-    output = compiled(torch.randn(2, 8))
-print(output, opennpu_sim.stats())
+```cpp
+#include "backend.hpp"
+auto compiled = opennpu::compile(model, opennpu::target("opennpu-sim"));
+auto result = compiled.forward(inputs);
 ```
 
-The FX interpreter lowers supported CPU linear, dense matrix multiply, batched multiply and simple addmm calls. It uses symmetric dynamic INT8 with a scale per left row and right column. C++ splits M, N and K into tiles, submits LOAD, GEMM and STORE and accumulates split reductions modulo 2³². PyTorch rescales the results, adds biases and handles unsupported operations. This is approximate floating-point inference. Integer tests compare raw INT32 results exactly. Grad-enabled operations requiring gradients remain on the host. `stats()` counts matrix products, submissions, simulated cycles and host function calls since the last `stats(reset=True)`. Graph breaks and operations outside captured graphs are outside these counters.
+[opennpu-sim](opennpu-sim/src/core/backend.cpp) clocks the same libopennpu-rtl library as the emulator. [opennpu](opennpu/src/core/run.cpp) selects the [device transport](../../driver/linux/src/core/submit.hpp). Select a Linux device with `OPENNPU_DEVICE=15`. An inaccessible chip reports an error. No automatic simulator fallback occurs.
 
-## Trained model run
+The compiler clones the module and replaces matching linear, matmul, mm and bmm nodes. Inputs are finite dense CPU FP32, FP16 or BF16 matrices. The C++ backend dynamically quantizes left rows and right columns to signed INT8. Each command submission contains LOAD, GEMM and STORE. It splits M, N and K at 64, 128 and 480, adds partial results modulo 2³² and rescales on the CPU. Bias, unsupported nodes, softmax, normalization, gradients and sampling stay in LibTorch. Graphs with no matching operations cannot pass the inference runner. Arbitrary checkpoints, custom tokenizers and model-specific signatures require adapters.
+
+## Run a trusted model
 
 ```sh
 make torch-test
-make llm-data
-make llm
-make -j4 full-test
+build/npu-model build/causal.pt opennpu-sim 2 '1 2 3'
+OPENNPU_DEVICE=0 build/npu-model model.pt opennpu 3 '7454 2402 257 640'
 ```
 
-The data target retrieves the five checksum-pinned assets for [TinyStories-1M](https://huggingface.co/roneneldan/TinyStories-1M/tree/77f1b168e219585646439073245fe87e56b3023e) under ignored build storage. No model data is redistributed. The loader uses local files, a weights-only checkpoint and no remotely supplied implementation code. For another compatible local checkpoint run `make llm CHECKPOINT=/absolute/model/directory`. Model support depends on graph capture, CPU operators, available memory and quantization tolerance.
+The runner accepts one INT64 [1,time] token input and floating logits [1,time,vocabulary], directly or first in a tuple. Each step reports the next token ID, cycles, products and submissions. Use **Load model** in the macOS app for the same simulator path. Only load trusted archives.
 
-The validation script compares next-token logits for the same prefixes without a KV cache. The functional and clocked results must agree exactly. Eager logit cosine must exceed 0.9. With the default prompt the emulator generated “Once upon a time, there was”. The three greedy IDs matched eager PyTorch (11, 612, 373). The clocked path executed 705 submissions per step, 915 matrix products overall and 39,158,459 device cycles. This is evidence for one model and prompt. No wall-clock speedup or general accuracy result is implied.
+## Trained regression
+
+`make llm-data` verifies the [TinyStories-1M weights](https://huggingface.co/roneneldan/TinyStories-1M/tree/77f1b168e219585646439073245fe87e56b3023e) before execution. The C++ GPT-Neo adapter reads tensor records by index for this exact revision, performs eight layers with global and local causal attention, and projects onto the tied 50,257-token vocabulary. No checkpoint is committed. Use `make llm` for direct simulation and `make chip-llm` on Linux. For other input tokens use `build/generate-llm build/models-data/tinystories/pytorch_model.bin opennpu-sim 3 7454 2402 257 640`.
+
+For “Once upon a time” the expected continuation is “, there was”. Both transports produced token IDs 11, 612 and 373. Each step used 305 matrix products and 705 submissions. The minimum cosine similarity to the respective host FP32 baseline exceeded 0.999. The 39,158,459 cycles would take 391.585 ms at an assumed 100 MHz. This excludes CPU operations, host transfers between processes, VM scheduling and compilation. It is not a measured token rate.

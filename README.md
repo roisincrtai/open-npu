@@ -11,7 +11,7 @@ The [non-commercial licenses](LICENSE.md) currently make this a source-available
 
 ## Build and verify
 
-Use Make, C++17, Git and Python 3.10+ with its standard library. GitHub SSH access to the pinned Miira repository is needed for full verification. The build uses no third-party EDA tools or IP cores.
+Use Make, C++17, Git and POSIX shell utilities. GitHub SSH access to the pinned Miira repository is needed for full verification. The build uses no third-party EDA tools or IP cores.
 
 ```sh
 git clone git@github.com:roisincrtai/open-npu.git
@@ -20,11 +20,11 @@ make submodules
 make -j4 test
 ```
 
-All dependencies live under `submodules/`. The setup command checks out the pinned Miira revision and the preprint template, then disables pushes to both local origins. Run it in every clone. Only fetch from upstream. This local guard cannot change GitHub account permissions. The build reads fixture data without modifying the dependency.
+All Git dependencies live under `submodules/`. Setup checks out the pinned Miira, Scriptable-MacVM, tiny-lua and preprint template revisions and disables pushes to each local origin. Run it in every clone. Only fetch from upstream. This local guard cannot change GitHub account permissions. Lua is optional and unused by the simulation.
 
 ## Run a trained language model
 
-The [PyTorch integration](pytorch/backend/README.md) registers `opennpu` for functional execution and `opennpu-sim` for clocked RTL. Both use dynamic INT8 matrix multiplication and keep unsupported operations on the CPU. The model stays in PyTorch. Import `opennpu_sim` and use `torch.compile(model, backend="opennpu-sim")` under inference mode.
+The [C++ PyTorch integration](pytorch/backend/README.md) lowers supported LibTorch graph operations to INT8. `opennpu-sim` clocks the compiled SystemVerilog with assembled RV32 firmware. `opennpu` submits the same commands to the [Linux PCI driver](driver/linux/README.md). Other operations stay on the host. The chip path requires a compatible device.
 
 ```sh
 make torch-env
@@ -32,11 +32,23 @@ make llm-data
 make -j4 full-test
 ```
 
-These additional targets use uv, Python 3.13 and a digest-checked TinyStories-1M checkpoint stored in the ignored build directory. The full suite includes the core tests, PyTorch integration and trained generation. The three-token example used 39,158,459 emulated device cycles. Both OpenNPU backends agreed on all output logits. The top token matched eager PyTorch at each step.
+The setup target downloads standalone LibTorch for Apple silicon. On Linux set `LIBTORCH` to a native installation. The checkpoint target verifies the pinned TinyStories-1M weights. Both the local and guest runs generated the same three tokens as greedy CPU inference, in 39,158,459 device cycles each. This measures the accelerated operations only.
+
+## Configure and inspect a chip
+
+Open **Chip simulator** in the workbench, or use the [simulator options](simulator/README.md). The same C++ tools drive both interfaces.
+
+```sh
+NPU_SERVERS=8 NPU_CHIPS=16 NPU_CORES=2 NPU_THREADS=2 NPU_MW=250 make cluster
+make cycles MHz=100
+make mutation socket-test uart-test
+```
+
+[Linux guest setup](simulator/src/Scriptable-MacVM/endpoint/README.md) explains how to reproduce PCI enumeration, test all 16 devices and run the chip backend. FPGA transfers use the [standalone UART RTL](rtl/v3.0/TRANSFER.md). FPGA programming, synthesis and placement remain open.
 
 ## Workbench and CLI
 
-On macOS with Xcode, run `make ui` and open `build/Open-NPU.app`. Keep the app in the build directory beside its tools. Select an experiment in the sidebar and click **Run** or press Command-Return. The Swift app and CLI share commands and exit codes. Each tool keeps its C++ engine in `src/core/` and Swift controls in `src/ui/`. Python handles independent references and test orchestration.
+On macOS with Xcode, run `make ui` and open `build/Open-NPU.app`. Keep the app in the build directory beside its tools. Select an experiment in the sidebar and click **Run** or press Command-Return. The Swift app and CLI share commands and exit codes. Each tool keeps its C++ engine in `src/core/` and Swift controls in `src/ui/`. C++ implements the independent numerical checks. The kernel driver and guest host bridge use Linux C interfaces.
 
 ```sh
 build/npu --help
@@ -51,9 +63,10 @@ build/npu fpga
 
 | Make target | What it checks |
 |---|---|
+| `firmware` | Assemble the RV32 monitor into the instruction ROM |
 | `compile` | [Verilog compiler](verilog/README.md) translates the supported RTL subset into C++ |
 | `cpu`, `tile` | RV32 arithmetic, stalls, traps, 65,536 signed byte products and 64 tile shapes |
-| `demo`, `soc` | [Functional model](simulator/src/core/main.cpp) and [clocked emulator](emulator/README.md) compare output bytes under backpressure |
+| `demo`, `soc` | [Verification reference](verification/reference/cpp/main.cpp) and [clocked emulator](emulator/README.md) compare output bytes under backpressure |
 | `transformer` | Six quantized projections with host attention, residuals and ReLU |
 | `products` | [Six compile-time arithmetic variants](products/README.md) and BF16/FP32 conversions, separate from the INT8 command ABI |
 | `network` | [Switchless open-link](open-link/README.md) within each 16-NPU node and [open-switch](open-switch/README.md) between nodes |
