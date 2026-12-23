@@ -17,7 +17,7 @@ class Module {
     string emit_native() const;
     std::map<string, Net> nets;
     std::vector<string> comb, sample, commit;
-    string name,port_prefix;
+    string name,port_prefix,pending_instance;
     std::set<string> driven, feedback;
     void read_net(const string& id) {
         const auto& net=nets.at(id);

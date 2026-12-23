@@ -2,7 +2,7 @@
 
 For the chip use `make firmware compile`. The `--native` backend lowers the assembled ROM and RTL into a generated C11 translation unit. The host compiler produces a standalone `chip.o`. The C++ harness links its signal interface and drives clock edges. No hand-coded processor or tensor implementation is linked. The default header output is for component tests.
 
-`build/npu-vlog rtl/v0.2/*.sv > build/units.hpp` compiles project-authored RTL into C++17 structs. Call eval() after setting inputs, then edge() once per rising clock. All enabled register writes sample the old state. Last enabled write wins. Internal state is initialized to zero in emulation. Reset and firmware must initialize any state that hardware reads.
+`build/npu-vlog rtl/compute/mac.sv rtl/compute/requant.sv > build/units.hpp` compiles project-authored RTL into C++17 structs. Call eval() after setting inputs, then edge() once per rising clock. All enabled register writes sample the old state. Last enabled write wins. Internal state is initialized to zero in emulation. Reset and firmware must initialize any state that hardware reads.
 
 Supported subset for trusted repository sources only
 

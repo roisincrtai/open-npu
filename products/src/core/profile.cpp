@@ -9,12 +9,12 @@ int main() try {
     cluster::Config cfg;
     npu::HBM memory(cfg.gb,cfg.id.model,true);
     unsigned width=cfg.precision=="1.58"?0:cluster::number("NPU_PRECISION","8",32);
-    if(width && (width==2 || (width&(width-1)))) throw std::invalid_argument("precision");
+    if(width && width!=3 && (width==2 || (width&(width-1)))) throw std::invalid_argument("precision");
     unsigned total=cfg.active*cfg.cores, on=std::min(total,cfg.cap);
     unsigned unit=std::gcd(on,total);
     unsigned period=total/unit;
     if(period>1024) throw std::invalid_argument("power ratio requires a period over 1024 cycles");
-    std::ifstream input("rtl/v3.0/chip_profile.sv.in");
+    std::ifstream input("rtl/core/chip_profile.sv.in");
     if(!input) throw std::runtime_error("missing chip profile template");
     std::ostringstream text;
     text<<input.rdbuf();

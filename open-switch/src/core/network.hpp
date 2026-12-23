@@ -9,7 +9,7 @@ class Network {
     unsigned per_node, count, lanes;
     std::map<Port,Channel> mesh;
     std::vector<open_switch> ingress;
-    std::vector<rack_arbiter> egress;
+    rack_switch rack;
     std::vector<std::deque<Frame>> inputs,inbox;
 public:
     uint64_t cycles=0,local=0,remote=0,blocked=0;

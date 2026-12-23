@@ -8,6 +8,9 @@ namespace bits1 {
 namespace bits1_58 {
 #include "products/1.58/product.hpp"
 }
+namespace bits3 {
+#include "products/3/product.hpp"
+}
 namespace bits4 {
 #include "products/4/product.hpp"
 }
@@ -35,6 +38,7 @@ template<class Unit> uint64_t packed(uint32_t a,uint32_t b) {
 inline unsigned dot(const std::string& width) {
     if(width=="1") return packed<bits1::product>(~0u,~0u);
     if(width=="1.58") return packed<bits1_58::product>(242,242);
+    if(width=="3") return packed<bits3::product>(0x09249249,0x09249249);
     if(width=="4") return packed<bits4::product>(0x11111111,0x11111111);
     if(width=="8") return packed<bits8::product>(0x01010101,0x01010101);
     if(width=="16") return packed<bits16::product>(65537,65537);

@@ -30,7 +30,7 @@ struct ClusterPanel: View {
                 Stepper("Cores  \(settings.cores)", value: $settings.cores, in: 1...32)
                 Stepper("Threads  \(settings.contexts)", value: $settings.contexts, in: 1...16)
                 Picker("Bits", selection: $settings.precision) {
-                    ForEach(["1","1.58","4","8","16","32"], id: \.self) { Text($0) }
+                    ForEach(["1","1.58","3","4","8","16","32"], id: \.self) { Text($0) }
                 }
             }
             GridRow {

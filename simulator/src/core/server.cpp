@@ -18,14 +18,15 @@ static void check_profile(const cluster::Config& cfg) {
        p.hbm_gb!=cfg.gb || p.pci!=cfg.pci || p.chips!=cfg.chips || p.mhz!=cfg.mhz ||
        p.cap!=cfg.cap || p.active!=cfg.active)
         throw std::invalid_argument("compiled profile does not match simulator settings");
-    rtl_product lane{};
-    lane.clear=1;
-    rtl_product_eval(&lane); rtl_product_edge(&lane);
-    lane.clear=0;
-    lane.enable=1;
-    lane.a=lane.b=bits==0?242:bits==1?~0u:bits==32?1:~0u/((1u<<bits)-1);
-    rtl_product_eval(&lane); rtl_product_edge(&lane);
-    if(lane.acc!=(bits?32/bits:5)) throw std::runtime_error("packed lane check failed");
+    // Exercise the configured lane through the real descriptor and DMA ports.
+    uint32_t word=bits==0?242:bits==1?~0u:bits==32?1:bits==3?0x09249249:~0u/((1u<<bits)-1);
+    npu::Image operands(8);
+    for(unsigned i=0;i<8;i++) operands[i]=word >> (8*(i%4));
+    npu::Device device;
+    device.run({{1,0,0,0,8},{6,8,0,4,1},{2,0,8,0,8}},operands);
+    npu::Image expected(8);
+    expected[0]=bits?32/bits:5;
+    if(operands!=expected || device.steps!=1) throw std::runtime_error("packed DOT failed");
 }
 #endif
 static void serve(wire::Socket& client,wire::Identity id,npu::HBM& memory) {

@@ -10,13 +10,14 @@ build/npu: workbench/src/core/cli.cpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -std=c++17 $< -o $@
 
-build/default-worker: build/npu-profile build/npu-vlog build/npu-as build/generate products/build-artifact.sh $(wildcard rtl/v*/*.sv) firmware/src/core/monitor.S $(wildcard simulator/src/core/*.hpp) simulator/src/core/server.cpp $(RTL_CORE) emulator/src/core/system.hpp driver/linux/include/queue.hpp
+build/default-worker: build/npu-profile build/npu-vlog build/npu-as build/generate products/build-artifact.sh rtl/files.f $(RTL_SOURCES) firmware/src/core/monitor.S $(wildcard simulator/src/core/*.hpp) simulator/src/core/server.cpp $(RTL_CORE) emulator/src/core/system.hpp driver/linux/include/queue.hpp
 	NPU_MODEL=tiny-2G NPU_HBM_GB=2 NPU_CHIPS=4 NPU_PCI=10f0 NPU_CORES=1 NPU_THREADS=1 NPU_PRECISION=8 NPU_CORE_MW=250 NPU_MW=2000 NPU_MHZ=100 sh products/build-artifact.sh > build/default-worker.log
 	cp "$$(awk '/^ARTIFACT /{print $$2}' build/default-worker.log)" $@
 simulator-ui: build/Open-NPU.app/Contents/MacOS/npu
 build/Open-NPU.app/Contents/MacOS/npu: $(wildcard simulator/src/ui/*.swift) $(UI_COMMON) $(BRAND) workbench/bundle.sh build/default-worker build/npu-hardware build/cluster build/libopennpu-rtl.so
 	mkdir -p $(@D)
-	swiftc -module-cache-path build/swift-cache -parse-as-library $(filter %.swift,$^) -o $@
+	swiftc -module-cache-path build/swift-cache -parse-as-library $(filter %.swift,$^) -o $@.tmp
+	mv $@.tmp $@
 	cp build/default-worker $(@D)/npu-rtld
 	cp build/npu-hardware build/cluster build/libopennpu-rtl.so $(@D)/
 	codesign --force --sign - $(@D)/libopennpu-rtl.so $(@D)/npu-rtld $(@D)/npu-hardware $(@D)/cluster
@@ -30,11 +31,12 @@ design-ui: build/Design.app/Contents/MacOS/npu
 build/Compiler.app/Contents/MacOS/npu: $(wildcard verilog/src/ui/*.swift oncc/src/ui/*.swift products/src/ui/*.swift)
 build/Verification.app/Contents/MacOS/npu: $(wildcard verification/src/ui/*.swift emulator/src/ui/*.swift runtime/src/ui/*.swift open-link/src/ui/*.swift)
 build/Tests.app/Contents/MacOS/npu: $(wildcard testing/src/ui/*.swift)
-build/FPGA.app/Contents/MacOS/npu: $(wildcard fpga/src/ui/*.swift)
+build/FPGA.app/Contents/MacOS/npu: $(wildcard tools/fpga-downloader/src/ui/*.swift)
 build/Design.app/Contents/MacOS/npu: $(wildcard asic/src/ui/*.swift)
 build/%.app/Contents/MacOS/npu: $(TOOL_SHELL) $(BRAND) workbench/bundle.sh
 	mkdir -p $(@D)
-	swiftc -module-cache-path build/swift-cache -parse-as-library -D$(shell echo $* | tr a-z A-Z) $(filter %.swift,$^) -o $@
+	swiftc -module-cache-path build/swift-cache -parse-as-library -D$(shell echo $* | tr a-z A-Z) $(filter %.swift,$^) -o $@.tmp
+	mv $@.tmp $@
 	sh workbench/bundle.sh build/$*.app $*
 
 .PHONY: ui-test

@@ -1,8 +1,8 @@
 PRECISION ?= 8
-FORMATS := 1 1.58 4 8 16 32
+FORMATS := 1 1.58 3 4 8 16 32
 OUT := build/products/$(PRECISION)
 .PHONY: product products floats
-build/generate: products/src/core/generate.cpp $(wildcard rtl/v0.6/packed/*.sv)
+build/generate: products/src/core/generate.cpp $(wildcard rtl/compute/packed/*.sv)
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $< -o $@
 $(OUT)/product.sv: build/generate
@@ -12,10 +12,15 @@ $(OUT)/product.sv: build/generate
 $(OUT)/product.hpp: $(OUT)/product.sv build/npu-vlog
 	./build/npu-vlog $< > $@.tmp
 	mv $@.tmp $@
-$(OUT)/check: verification/src/core/product.cpp $(OUT)/product.hpp
-	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 -I$(OUT) -DPRECISION_BITS=$(subst 1.58,0,$(PRECISION)) $< -o $@
+$(OUT)/native.h: $(OUT)/product.sv build/npu-vlog
+	./build/npu-vlog --native $< > $@.tmp
+	mv $@.tmp $@
+$(OUT)/native.o: $(OUT)/native.h
+	$(CC) -std=c11 -O2 -DRTL_IMPLEMENTATION -x c -c $< -o $@
+$(OUT)/check: verification/src/core/product.cpp $(OUT)/product.hpp $(OUT)/native.o
+	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 -I$(OUT) -DPRECISION_BITS=$(subst 1.58,0,$(PRECISION)) $< $(OUT)/native.o -o $@
 product:
-	@case "$(PRECISION)" in 1|1.58|4|8|16|32) ;; *) echo "Invalid precision" >&2; exit 2 ;; esac
+	@case "$(PRECISION)" in 1|1.58|3|4|8|16|32) ;; *) echo "Invalid precision" >&2; exit 2 ;; esac
 	$(MAKE) $(OUT)/check
 	$(OUT)/check
 products: floats $(foreach f,$(FORMATS),build/products/$(f)/product.hpp)
@@ -26,7 +31,7 @@ floats: build/floats
 	./build/floats
 verify: products
 
-build/npu-profile: products/src/core/profile.cpp rtl/v3.0/chip_profile.sv.in simulator/src/core/config.hpp simulator/src/core/hbm.hpp
+build/npu-profile: products/src/core/profile.cpp rtl/core/chip_profile.sv.in simulator/src/core/config.hpp simulator/src/core/hbm.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -std=c++17 -Isimulator/src/core $< -o $@
 .PHONY: artifact artifact-test

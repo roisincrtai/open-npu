@@ -23,8 +23,8 @@ guest-test:
 # change one RTL operator or insert one instruction in the firmware.
 build/mutation/chip.h: $(RTL) build/npu-vlog
 	mkdir -p $(@D)
-	sed 's/acc + x \* y/acc - x * y/' rtl/v0.3/tensor_lane.sv >$(@D)/lane.sv
-	build/npu-vlog --native $(subst rtl/v0.3/tensor_lane.sv,build/mutation/lane.sv,$(RTL)) >$@
+	sed 's/acc + x \* y/acc - x * y/' rtl/compute/tensor_lane.sv >$(@D)/lane.sv
+	build/npu-vlog --native $(subst rtl/compute/tensor_lane.sv,build/mutation/lane.sv,$(RTL)) >$@
 build/latency/chip.h: $(RTL) build/npu-vlog
 	mkdir -p $(@D)
 	(echo 'lw x0, 4(x0)'; cat firmware/src/core/monitor.S) | build/npu-as >$(@D)/monitor.sv
@@ -56,12 +56,13 @@ cluster-test: build/cluster
 	@for bad in NPU_CHIPS=17 NPU_SERVERS=9 NPU_PCI=ffff NPU_PRECISION=2 NPU_MW=0; do if env $$bad build/cluster; then exit 1; fi; done
 verify: cluster-test
 .PHONY: transfer uart-test
-build/transfer: fpga/src/core/transfer.cpp build/rtl.hpp
+build/transfer: tools/fpga-downloader/src/core/transfer.cpp build/rtl.hpp
 	$(CXX) $(CXXFLAGS) -std=c++17 -Ibuild $< -o $@
 transfer: build/transfer
 	build/transfer
 uart-test: build/transfer
 	FPGA_MODE=test build/transfer
+	FPGA_MODE=board-test build/transfer
 verify: uart-test
 
 build/hbm: verification/src/core/memory.cpp $(DEVICE_DEPS)

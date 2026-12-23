@@ -1,0 +1,38 @@
+# FPGA evaluation and serial downloader
+
+The FPGA app and CLI expose the same portable tests. `make fpga-eval` runs all three evaluation suites. The [evaluation top](../../rtl/fpga/evaluation.sv) drives a 64-bit, byte-masked memory port, with a 38-bit byte address, one outstanding request and an explicit response. Board adapters must deliver in-order responses and hold data until the receiving side is ready.
+
+| Evaluation platform | Portable checks | Physical work outstanding |
+|---|---|---|
+| [AMD Versal Premium VPK180](https://www.amd.com/content/dam/en/documents/products/adaptive-socs-and-fpgas/boards-kits/product-briefs/2504082-vpk180-product-brief.pdf) | `make eval-vpk180` checks the DMA window, direct peer traffic and serial loader | Map VP1802 clocks, UART pins, LPDDR4 and transceivers |
+| [Altera Agilex 7 M-Series HBM2e](https://www.altera.com/solutions/data-center/ai-inference) | `make eval-agilex7` checks address limits, masked SRAM bursts and BAR transactions | Connect the memory port to the HBM2e interface and qualify PCIe |
+| [Synopsys HAPS-200](https://www.synopsys.com/verification/emulation-prototyping/prototyping/haps-200.html) | `make eval-haps200` checks chip-to-chip results, arbitration and full-rack traffic | Select the system configuration, map partitions and validate inter-FPGA timing |
+
+All cases use the OpenNPU compiler. No evaluation board has been programmed. The 12 GiB and 32 GiB address tests probe aperture arithmetic. The 80 GB and 160 GB windows are product targets.
+
+## Serial exchange
+
+`make uart-test` tests the complete serial path with the [board RTL](../../rtl/fpga/opennpu_board.sv). Use the following operations on a board already configured with that top. The upload replaces bytes at the start of staging RAM. Download requires a new file. See the [image layout](../../rtl/fpga/TRANSFER.md).
+
+```sh
+export FPGA_PORT=/dev/cu.usbserial
+FPGA_MODE=upload FPGA_FILE=job.bin make transfer
+FPGA_MODE=run make transfer
+FPGA_MODE=download FPGA_FILE=result.bin FPGA_BYTES=65536 make transfer
+```
+
+## ULX3S fixed bring-up fixture
+
+The [structural top](../../rtl/fpga/ulx3s.sv) connects a RISC-V controller, firmware ROM, a fixed five-descriptor queue, scratch RAM, 64 MAC lanes, vector addition, requantization and output comparison. The scriptable [emulator](../../emulator/README.md) runs other inputs. The board top deliberately uses one repeatable known-answer vector.
+
+`make fpga` compiles the hardware with our [Verilog compiler](../../verilog/README.md) and executes the top through the C++ backend. A clean run takes 207 modeled cycles after reset. A second run flips a stored result bit. A third verifies recovery. The output sequence must be A5, E1, A5 in hexadecimal.
+
+| LED byte | Meaning |
+|---|---|
+| 01 | Waiting for all six output bytes |
+| A5 | Correct sequence and values |
+| E1 | Firmware trap, wrong address or wrong byte |
+
+The [candidate constraints](ulx3s.lpf) target the 25 MHz clock, active-low button and eight LEDs. Confirm the board revision and reset wiring before use. The intended procedure is to hold reset low over a clock edge, release it and check the LED byte. Capture the device revision, bitstream digest, achieved timing, measured output and reset behavior for a hardware report.
+
+**Physical verification pending.** No FPGA mapping, placement, routing, timing closure, bitstream generation or board test is claimed. The independent physical toolchain remains work to do. Asynchronous memory reads, combinational division and the input mux network require resource and timing studies. The HDL translator models two-state logic and cannot detect unknown-state startup issues.

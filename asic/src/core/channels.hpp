@@ -9,7 +9,7 @@ namespace study {
 // Traffic is one continuous stream of 128-byte transfers. Stripe burst i onto
 // (i * stride) mod 32. A stride of 32 deliberately aliases all traffic.
 inline uint64_t service(uint64_t bytes, unsigned stride=1) {
-    std::array<burst_channel,32> channels{};
+    std::array<bandwidth_budget,32> channels{};
     for (uint64_t i=0;i<(bytes+127)/128;++i)
         channels[i*stride%channels.size()].demand++;
     uint64_t cycles=0;

@@ -31,6 +31,14 @@ void validate(const Queue& queue,size_t host_size) {
         } else if (op==5) {
             if (b || n || k || s>31 || span(d,m).hits(span(a,m,4)))
                 throw std::invalid_argument("invalid REQUANT");
+        } else if (op==6) {
+            auto out=span(d,2,4);
+            if (n || k || s || out.hits(span(a,m,4)) || out.hits(span(b,m,4)))
+                throw std::invalid_argument("invalid DOT");
+        } else if (op==9) {
+            auto out=span(d,2,4);
+            if (n<1 || n>6 || k || s || out.hits(span(a,2*U(m),4)) || out.hits(span(b,2*U(m),4)))
+                throw std::invalid_argument("invalid WDOT");
         } else throw std::invalid_argument("invalid opcode");
     }
 }

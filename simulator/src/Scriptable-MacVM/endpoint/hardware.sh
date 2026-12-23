@@ -13,5 +13,5 @@ for dev in /dev/opennpu[0-9]*; do
     test -c "$dev"
     i=${dev#/dev/opennpu}
     echo "$dev"
-    OPENNPU_DEVICE=$i /root/opennpu-client/build/npu-device
+    OPENNPU_DEVICE=$i /root/opennpu-client/build/npu-device "$@"
 done

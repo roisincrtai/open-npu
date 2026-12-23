@@ -17,6 +17,12 @@ if "$base" --probe; then exit 1; fi
 build
 test "$binary" != "$base"
 "$binary" --probe | grep 'packed=1.58' | awk -F'cycles=' 'NF==2 && $2>97{ok=1} END{exit !ok}'
+for width in 1 3 4 16 32; do
+    export NPU_PRECISION=$width
+    build
+    "$binary" --probe | grep -F "packed=$width "
+done
+echo "PASS all seven integrated DOT profiles through scratchpad and DMA"
 for id in 1041 107f 10ef 1100 4e51 ffff; do
     if build/npu-hardware 4 "$id"; then exit 1; fi
     if NPU_PCI=$id build/npu-profile; then exit 1; fi

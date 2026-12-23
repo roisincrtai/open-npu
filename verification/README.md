@@ -9,7 +9,7 @@ Run `make -j4 test` from the repository root. Tests fail on an exception, failed
 | v0.3 | All partial shapes, 69,632 partial sums | Routed tile timing |
 | v0.4 | Polling firmware, descriptor validation and DMA | External memory controller |
 | v0.5 | Synthetic causal transformer layer comparisons | Whole-model deployment |
-| v0.6 | Six packed arithmetic builds and 393,216 cast cases | Integrate variants into the full queue |
+| v0.6 | Six packed arithmetic builds and 393,216 cast cases | Packed DOT integrated in the current queue |
 | v0.7 | 240 direct directions, 192 contended frames and two-device output gathering | Electrical SerDes validation |
 | v0.8 | Five Miira-shaped projections, 19 submissions, 6,088,525 modeled cycles | Trained checkpoint, accuracy and token rate |
 | v0.9 | Area, energy and timing budgets | Physical design and power analysis |
@@ -35,10 +35,16 @@ The ARM64 guest enumerated four native 1af4:10f0 PCI accelerators, each with a t
 
 The [Linux workloads](../tests/pytorch/README.md) cover CIFAR-10 SGD, GPT-2 and SmolLM. The four-device run used 3,910 training jobs per device. The final held-out loss was 1.8195 and top-1 accuracy was 35.52%. With the prompt “Hello world”, GPT-2 picked the same token as FP32 with logit cosine 0.999895. SmolLM had cosine 0.951718 with a different greedy token. These are one-step checks, without a claim about model-wide accuracy. TinyStories generated three matching tokens in a separate run.
 
-Run `make artifact-test` to compile two profiles from their Verilog and firmware sources. The default probe completed in 97 cycles. With a 250 mW cap, two modeled cores at 250 mW each and a ternary packed lane the probe took 185 cycles. The stale configuration check and a registered PCI ID were rejected. The test checks the actual generated readiness signal, with no foundry power calibration.
+Run `make artifact-test` to compile seven packed profiles from their Verilog and firmware sources. The default probe completed in 97 cycles. With a 250 mW cap, two modeled cores at 250 mW each and a ternary packed lane the probe took 185 cycles. The stale configuration check and a registered PCI ID were rejected. The test checks the actual generated readiness signal, with no foundry power calibration.
 
-The v3.0 [chip top](../rtl/v3.0/chip.sv) contains a 256-entry command store and performance counters. `make command-store` checks a full submission, sealed writes, overflow rejection, reset, stalls, and command completion. `make oncc-test` tests the raw queue and LLVM host object against the compiled RTL. `make operator-test` compares 17 graph patterns with LibTorch. The same test ran on each of four PCI functions, for 68 successful operator checks. The [coverage inventory](../pytorch/backend/README.md) records remaining gaps.
+The [chip command store](../rtl/core/chip.sv) contains 256 entries and performance counters. `make command-store` checks a full submission, sealed writes, overflow rejection, reset, stalls, and command completion. `make oncc-test` tests the raw queue and LLVM host object against the compiled RTL. `make operator-test` compares 17 graph patterns with LibTorch. The same test ran on each of four PCI functions, for 68 successful operator checks. The [coverage inventory](../pytorch/backend/README.md) records remaining gaps.
 
 The [Linux captures](../README.md#linux-end-to-end-results) show four-way PCI training and inference. The CNN and tiny ViT each used 4,096 training and 1,024 held-out images. Their respective held-out accuracies were 20.70% and 19.14%. GPT-2 and SmolLM each split every projection and attention operation across four devices. The measured critical paths were 98,248,230 and 107,677,488 cycles.
 
 The rack has one PCIe open-switch with eight root partitions at maximum width. The tests cover all 14,336 cross-node routes, 86,016 malformed writes, seven competing ingress ports and 192 ordered transactions under backpressure. Intra-node tests cover 1,024 digital SerDes frames and 240 directed paths in a 16-chip mesh. A separate eight-process run used 960 direct pairs and routed 128 posted writes. This is transaction-level verification. The physical links and multiple independent guest roots remain unverified.
+
+## Integrated chip tests
+
+`make release-test` runs the host suite, coverage inventory, native UI checks and PCI recovery on the visible, provisioned test VM. The [Linux training and inference suite](../tests/pytorch/README.md) runs separately inside the guest. Use `sh simulator/src/Scriptable-MacVM/endpoint/hardware.sh tiny-2G dot8` there to check all six WDOT modes and packed INT8 on every slot.
+
+`make fpga-eval` includes the serial board, peer, rack, BAR, memory and DMA tests. `make fma-test` checks both compiler outputs against independent arithmetic, including an FP64 cancellation regression. `make products` tests 65,536 pairs per packed variant through both compiler outputs. The [source map](../rtl/README.md) describes the scope of each top.

@@ -39,16 +39,18 @@ build/monitor.sv: firmware/src/core/monitor.S build/npu-as
 build/profile.sv: build/npu-profile
 	env -i build/npu-profile > $@.tmp
 	mv $@.tmp $@
-RTL := build/monitor.sv build/profile.sv $(sort $(wildcard rtl/v*/*.sv))
+RTL_SOURCES := $(shell cat rtl/files.f)
+RTL := build/monitor.sv build/profile.sv rtl/compute/packed/8.sv $(RTL_SOURCES)
+build/rtl.hpp build/chip.h build/mutation/chip.h build/latency/chip.h: rtl/files.f
 .PHONY: compile cpu verify
 compile: build/chip.o build/rtl.hpp
 build/npu-vlog: $(wildcard verilog/src/core/*.cpp verilog/src/core/*.hpp)
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 verilog/src/core/*.cpp -o $@
 
-build/rtl.hpp: build/npu-vlog $(RTL)
+build/rtl.hpp: build/npu-vlog $(RTL) rtl/studies/bandwidth_budget.sv
 	mkdir -p build
-	./build/npu-vlog $(RTL) > $@.tmp
+	./build/npu-vlog $(RTL) rtl/studies/bandwidth_budget.sv > $@.tmp
 	mv $@.tmp $@
 
 build/chip.h: build/npu-vlog $(RTL)
@@ -141,7 +143,7 @@ budget: build/budget
 verify: budget
 
 .PHONY: fpga
-build/board: fpga/src/core/selftest.cpp build/rtl.hpp
+build/board: tools/fpga-downloader/src/core/selftest.cpp build/rtl.hpp
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 -Ibuild $< -o $@
 fpga: build/board
 	./build/board
@@ -212,3 +214,59 @@ build/serdes: tests/rtl/serdes.cpp build/chip.o
 serdes: build/serdes
 	build/serdes
 network: serdes
+
+.PHONY: peer-test rack-test
+build/peer-test: tests/rtl/peer.cpp build/chip.o
+	$(CXX) $(CXXFLAGS) -std=c++17 -UNDEBUG -Ibuild $^ -o $@
+peer-test: build/peer-test
+	build/peer-test
+rack-test: build/cluster
+	NPU_SERVERS=8 NPU_CHIPS=16 NPU_CORES=2 NPU_THREADS=2 NPU_MW=250 build/cluster
+verify: peer-test rack-test
+
+.PHONY: pcie-test
+build/pcie-test: tests/rtl/pcie.cpp build/chip.o
+	$(CXX) $(CXXFLAGS) -std=c++17 -UNDEBUG -Ibuild $^ -o $@
+pcie-test: build/pcie-test
+	build/pcie-test
+verify: pcie-test
+
+.PHONY: firmware-test release-test
+firmware-test: build/monitor.sv
+	grep -Fq "pc == 0 ? 32'h2023 : pc == 4 ? 32'h402083 : pc == 8 ? 32'hfe008ee3 : pc == 12 ? 32'hff5ff06f : 0;" $<
+	@for bad in '' 'beq x0, x1, 2' 'lw x32, 0(x1)' 'sw x1, 2048(x0)' 'jal x0, -1048580' 'jal x0, 0, x1'; do \
+		if echo "$$bad" | build/npu-as >/dev/null 2>&1; then exit 1; fi; done
+	@echo "PASS ROM encodings and invalid instructions"
+verify: firmware-test
+
+release-test: full-test torch-coverage guest-kit
+	$(MAKE) ui-test
+	$(MAKE) guest-test
+
+.PHONY: fma-test
+build/fma-test: tests/rtl/fma.cpp $(DEVICE_DEPS) build/chip.o
+	$(CXX) $(CXXFLAGS) -std=c++17 -UNDEBUG $(INCLUDES) $< build/chip.o $(DEVICE) $(RTL_SEARCH) -o $@
+fma-test: build/fma-test
+	build/fma-test
+verify: fma-test
+
+.PHONY: burst-test
+build/burst-test: tests/rtl/burst.cpp build/chip.o
+	$(CXX) $(CXXFLAGS) -std=c++17 -UNDEBUG -Ibuild $^ -o $@
+burst-test: build/burst-test
+	build/burst-test
+verify: burst-test
+
+.PHONY: external-dma fpga-eval eval-vpk180 eval-agilex7 eval-haps200
+build/evaluation: tests/rtl/evaluation.cpp build/chip.o
+	$(CXX) $(CXXFLAGS) -std=c++17 -UNDEBUG -Ibuild $^ -o $@
+external-dma: build/evaluation
+	build/evaluation
+eval-vpk180: external-dma peer-test uart-test
+	@echo 'VPK180 portable RTL passed. LPDDR4 adapter, transceiver mapping and physical test pending.'
+eval-agilex7: external-dma burst-test pcie-test
+	@echo 'Agilex 7 portable RTL passed. HBM2e adapter, PCIe hard block and physical test pending.'
+eval-haps200: peer-test rack-test network
+	@echo 'HAPS-200 portable RTL passed. Partition mapping and physical test pending.'
+fpga-eval: eval-vpk180 eval-agilex7 eval-haps200
+verify: fpga-eval

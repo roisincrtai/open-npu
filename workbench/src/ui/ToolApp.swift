@@ -63,7 +63,7 @@ struct Console: View {
                     }
                     if action.id == "products" {
                         Picker("Precision", selection: $precision) {
-                            ForEach(["All", "1", "1.58", "4", "8", "16", "32"], id: \.self) { Text($0) }
+                            ForEach(["All", "1", "1.58", "3", "4", "8", "16", "32"], id: \.self) { Text($0) }
                         }.pickerStyle(.segmented).disabled(running != nil)
                     }
 #endif

@@ -12,6 +12,11 @@ static string trim(string s) {
 void Module::source(string line) {
     static const std::regex whitespace(R"(\s+)");
     line=regex_replace(trim(line),whitespace," ");
+    static const std::regex instance(R"(^\w+ \w+ *\()");
+    if (!pending_instance.empty()) {
+        line=pending_instance+line;
+        pending_instance.clear();
+    }
     while (!line.empty()) {
         if (phase==header) {
             auto pos=line.find('(');
@@ -41,6 +46,10 @@ void Module::source(string line) {
             line=trim(line.substr(pos+1));
         } else {
             auto pos=line.find(';');
+            if (phase==logic && pos==string::npos && std::regex_search(line,instance)) {
+                pending_instance=line;
+                return;
+            }
             string part=trim(line.substr(0,pos==string::npos ? pos : pos+1));
             if (part=="always @(posedge clk) begin") part="always_ff @(posedge clk) begin";
             if (part.rfind("reg ",0)==0) part.replace(0,4,"logic ");
@@ -49,7 +58,17 @@ void Module::source(string line) {
                 if (split!=string::npos)
                     part=trim(part.substr(0,split))+" = "+trim(part.substr(split+1));
             }
-            parse(part);
+            static const std::regex group(R"(((?:wire|logic) (?:\[\d+:0\] )?)(\w+(?: *, *\w+)+);)");
+            std::smatch m;
+            if (phase==logic && std::regex_match(part,m,group)) {
+                string rest=m[2];
+                for (;;) {
+                    auto comma=rest.find(',');
+                    parse(m[1].str()+trim(rest.substr(0,comma))+";");
+                    if (comma==string::npos) break;
+                    rest.erase(0,comma+1);
+                }
+            } else parse(part);
             if (pos==string::npos) return;
             line=trim(line.substr(pos+1));
         }

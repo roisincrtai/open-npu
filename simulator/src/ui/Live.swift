@@ -220,7 +220,7 @@ struct LivePanel: View {
                         Stepper("Cores  \(settings.cores)", value: $settings.cores, in: 1...32)
                         Stepper("Contexts  \(settings.contexts)", value: $settings.contexts, in: 1...16)
                         Picker("Packed bits", selection: $settings.precision) {
-                            ForEach(["1","1.58","4","8","16","32"], id: \.self) { Text($0) }
+                            ForEach(["1","1.58","3","4","8","16","32"], id: \.self) { Text($0) }
                         }
                     }
                     HStack {

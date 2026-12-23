@@ -5,7 +5,9 @@
 
 We launched this project to challenge the rise of an **AI oligarchy** dominated by NVIDIA and Anthropic. Our mission is to democratize AI computing by developing an open-source NPU/GPU, with the initial goal of rivaling NVIDIA’s H200 GPU, Huawei’s Ascend NPUs, and Google’s TPUs.
 
-**OpenNPU is a RISC-V–controlled neural processor designed in SystemVerilog.** The [chip RTL](rtl/v3.0/chip.sv) connects a 256-entry command store to an [8 × 8 INT8 array, vector datapath and 128 KiB scratchpad](rtl/v1.0/npu_soc.sv). Within a node, [open-link](open-link/README.md) connects up to 16 NPUs in a switchless full mesh with digital SerDes pairs. One PCIe [open-switch](open-switch/README.md) connects 2–8 nodes in a rack. The [hardware source map](rtl/README.md) covers the processor, arithmetic units and interconnect. FPGA and ASIC verification remain pending.
+**OpenNPU is a neural processor designed in SystemVerilog.** The [chip top](rtl/opennpu.sv) connects a 256-entry command store, an [8 × 8 INT8 array](rtl/core/npu_soc.sv), [packed integer](rtl/compute/packed_dot.sv) and [wide arithmetic](rtl/compute/fp/wide_dot.sv) lanes, a 128 KiB scratchpad and a full-duplex peer interface. A separate RV32 CPU controls issue and completion. The tensor engines execute the arithmetic.
+
+Within a node, [open-link](open-link/README.md) connects up to 16 NPUs in a switchless full mesh with digital SerDes pairs. One PCIe [open-switch](open-switch/README.md) connects 2–8 nodes in a rack. The [hardware source map](rtl/README.md) covers the processor, arithmetic units and interconnect. FPGA and ASIC verification remain pending.
 
 The [non-commercial licenses](LICENSE.md) make this release source-available.
 
@@ -84,7 +86,7 @@ On macOS run `make simulator-ui` and `open build/Open-NPU.app`. [Chip specificat
 
 ## Performance projections
 
-A proposed 208-cluster design with 2,048 BF16 fused multiply-add units per cluster would have the following dense arithmetic ceilings. Bandwidth is an assumed local HBM budget. The implemented tile uses INT8 and has no BF16 multiply pipeline.
+A proposed 208-cluster design with 2,048 BF16 fused multiply-add units per cluster would have the following dense arithmetic ceilings. Bandwidth is an assumed local HBM budget. The implemented 8 × 8 tile uses INT8. A separate wide lane handles BF16 with FP32 accumulation.
 
 | Scenario | Dense BF16 peak per chip | HBM per chip | Four-chip aggregate peak | Aggregate local bandwidth |
 |---|---:|---:|---:|---:|
@@ -103,6 +105,10 @@ A proposed 208-cluster design with 2,048 BF16 fused multiply-add units per clust
 | GPT-2, four devices | 122.81 ms | 81.87 ms |
 | SmolLM, four devices | 134.60 ms | 89.73 ms |
 
+## FPGA evaluation
+
+[Evaluation targets](tools/fpga-downloader/README.md) include AMD VPK180 for compute and direct links, Altera Agilex 7 M-Series for HBM2e integration, and Synopsys HAPS-200 for multi-FPGA partitioning. `make fpga-eval` runs their portable RTL tests. The [serial board top](rtl/fpga/opennpu_board.sv) loads commands and data, executes the queue and returns results through the UART. Physical adapters, mapping and board measurements remain pending.
+
 ## Separate tools and CLI
 
 Run `make ui` for all six apps or build just one. Keep the apps in the build directory for project-relative compilation. Each tool has its own entry point. The PyTorch backend is a C++ library.
@@ -113,7 +119,7 @@ Run `make ui` for all six apps or build just one. Keep the apps in the build dir
 | compiler-ui | Compiler.app | Operator compilation, Verilog, firmware ROM and precision builds |
 | verification-ui | Verification.app | Core and full verification |
 | test-ui | Tests.app | PCI, sockets and numerical tests |
-| fpga-ui | FPGA.app | Board self-test and [UART transfers](rtl/v3.0/TRANSFER.md) |
+| fpga-ui | FPGA.app | Board self-test and [UART transfers](rtl/fpga/TRANSFER.md) |
 | design-ui | Design.app | ASIC budgets and clock scenarios |
 
 ```sh
@@ -121,7 +127,7 @@ build/oncc -c oncc/examples/projection.on -o build/projection.o
 build/npu --help
 build/npu verify
 build/npu full-test
-build/npu compile rtl/v0.2/mac.sv > build/mac.hpp
+build/npu compile rtl/compute/mac.sv > build/mac.hpp
 build/npu products 1.58
 build/npu fpga
 ```
@@ -135,14 +141,17 @@ build/npu fpga
 | `cpu`, `tile` | RV32 arithmetic, stalls, traps, 65,536 signed byte products and 64 tile shapes |
 | `demo`, `soc` | [Verification reference](verification/reference/cpp/main.cpp) and [clocked emulator](emulator/README.md) compare output bytes under backpressure |
 | `transformer` | Six quantized projections with host attention, residuals and ReLU |
-| `products` | [Six compile-time arithmetic variants](products/README.md) and BF16/FP32 conversions, separate from the INT8 command ABI |
+| `products` | [Seven packed DOT variants](products/README.md) and BF16/FP32 conversions |
+| `fma-test` | FP16, BF16, TF32, FP32, FP64 and INT64 arithmetic with queue readback |
+| `peer-test`, `pcie-test` | Two chips exchanging results through SerDes and the PCIe transaction interface with banked SRAM |
+| `burst-test`, `external-dma` | Masked writes, unaligned bursts, backpressure and memory aperture limits |
 | `network` | [Switchless open-link](open-link/README.md) within each 16-NPU node and [open-switch](open-switch/README.md) between servers in one rack |
 | `models` | Reduced ViT and GPT-2 blocks plus the [Miira XS mixer fixture](miira/README.md) with pinned tokenizer and config, deterministic synthetic weights and a host recurrence |
 | `budget`, `study`, `a100`, `h100` | [ASIC bounds](asic/README.md) and [scaling assumptions](research/README.md) |
-| `fpga` | [ULX3S RTL](fpga/README.md) with a known answer, error injection and reset recovery |
+| `fpga` | [ULX3S RTL](tools/fpga-downloader/README.md) with a known answer, error injection and reset recovery |
 
 ## Architecture and provenance
 
 The [architecture](specifications/architecture/README.md) separates the [RISC-V control plane](specifications/cpu-isa/README.md) from the [tensor command ISA](specifications/npu-isa/README.md). The [arithmetic](specifications/arithmetic/README.md) and [memory](specifications/memory-model/README.md) specifications define the reference ABI. The [verification record](verification/README.md) distinguishes emulator evidence from pending hardware milestones.
 
-RTL lives under the version that introduced it. Later designs reuse prior units. Each package includes a provenance record. See [contribution rules](CONTRIBUTING.md) and the [brand assets](brand/OpenNPU.svg).
+The [RTL source list](rtl/files.f) orders modules by dependency. [Provenance](rtl/PROVENANCE.md) records their origins and verification scope. See [contribution rules](CONTRIBUTING.md) and the [brand assets](brand/OpenNPU.svg).
