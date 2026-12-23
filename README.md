@@ -5,7 +5,7 @@
 
 We launched this project to challenge the rise of an **AI oligarchy** dominated by NVIDIA and Anthropic. Our mission is to democratize AI computing by developing an open-source NPU/GPU, with the initial goal of matching the performance of NVIDIA’s A100 and H100 GPUs.
 
-**v1.0 is an emulator-verified reference.** Open-NPU combines an independently implemented RISC-V controller, a queue-driven 8 × 8 INT8 tile and a 128 KiB scratchpad. The ULX3S self-test runs as RTL in our own compiler and emulator. FPGA mapping and board verification, ASIC physical design and measured GPU comparisons remain pending.
+**v2.0 adds a 64-cluster architecture study to the emulator-verified v1.0 reference.** Open-NPU combines an independently implemented RISC-V controller, a queue-driven 8 × 8 INT8 tile and a 128 KiB scratchpad. The ULX3S self-test runs as RTL in our own compiler and emulator. FPGA mapping and board verification, ASIC physical design and measured GPU comparisons remain pending.
 
 The [non-commercial licenses](LICENSE.md) currently make this a source-available project. The mission describes our ambition. The commercial-use restriction falls outside the [Open Source Definition](https://opensource.org/osd).
 
@@ -44,8 +44,8 @@ build/npu fpga
 | `transformer` | Six quantized projections with host attention, residuals and ReLU |
 | `products` | [Six compile-time arithmetic variants](products/README.md) and BF16/FP32 conversions, separate from the INT8 command ABI |
 | `network` | [Switchless open-link](open-link/README.md) within each 16-NPU node and [open-switch](open-switch/README.md) between nodes |
-| `models` | Reduced ViT and GPT-2 blocks plus the  [Miira XS mixer fixture](miira/README.md) with pinned tokenizer and config, deterministic synthetic weights and a host recurrence |
-| `budget`, `study` | [ASIC bounds](asic/README.md) and [scaling assumptions](research/README.md) |
+| `models` | Reduced ViT and GPT-2 blocks plus the [Miira XS mixer fixture](miira/README.md) with pinned tokenizer and config, deterministic synthetic weights and a host recurrence |
+| `budget`, `study`, `a100` | [ASIC bounds](asic/README.md) and [scaling assumptions](research/README.md) |
 | `fpga` | [ULX3S RTL](fpga/README.md) with a known answer, error injection and reset recovery |
 
 ## Architecture and provenance

@@ -133,3 +133,11 @@ build/models: verification/src/core/models.cpp $(RUNTIME_DEPS)
 models: build/models miira
 	$(PYTHON) -m unittest verification.test_models -v
 verify: models
+
+.PHONY: a100
+build/a100: asic/src/core/compare.cpp asic/src/core/schedule.hpp asic/src/core/budget.hpp build/rtl.hpp
+	$(CXX) $(CXXFLAGS) -std=c++17 -Ibuild $< -o $@
+a100: build/a100
+	./build/a100
+	$(PYTHON) -m unittest verification.test_schedule.SchedulingTests.test_a100 -v
+verify: a100

@@ -18,6 +18,7 @@ struct Command: Identifiable {
         .models,
         .budget,
         .fpga,
+        .a100,
         .demo,
         Command(id: "study", title: "Performance study", symbol: "chart.bar",
                 detail: "Inspect throughput and memory bandwidth ceilings.")
