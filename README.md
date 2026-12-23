@@ -22,7 +22,7 @@ make submodules
 make firmware compile
 make -j4 test
 ```
-The [oncc operator compiler](oncc/README.md) emits OpenNPU device commands and LLVM launch objects. The [RTL compiler](verilog/README.md) builds the hardware from SystemVerilog and the assembled RV32 monitor.
+The [oncc operator compiler](oncc/README.md) emits device commands directly with `make oncc-device`. Only native host launcher generation requires Clang/LLVM. The [RTL compiler](verilog/README.md) builds the hardware from SystemVerilog and the assembled RV32 monitor.
 
 ## Run a trained language model
 
