@@ -15,3 +15,11 @@ __pycache__/
 *.egg-info/
 .vscode/
 .idea/
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.weights
+/pytorch/backend/*/build/
+/pytorch/backend/*/dist/

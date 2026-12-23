@@ -22,7 +22,7 @@ struct Workbench: App {
     }
 
     var body: some Scene {
-        Window("Open-NPU", id: "workbench") { Console().frame(minWidth: 850, minHeight: 520) }
+        Window("Open-NPU", id: "workbench") { Console().frame(minWidth: 900, minHeight: 610) }
     }
 }
 
@@ -87,7 +87,7 @@ struct Console: View {
             let pipe = Pipe()
             process.standardOutput = pipe
             process.standardError = pipe
-            let summary = ["verify", "models"].contains(command.id)
+            let summary = ["verify", "models", "full-test", "functional"].contains(command.id)
             var output = Data()
             var status: Int32 = 1
             do {

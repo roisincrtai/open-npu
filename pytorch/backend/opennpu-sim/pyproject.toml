@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "opennpu-sim"
+version = "3.0.0"
+description = "PyTorch inference backends for the OpenNPU C++ simulators"
+requires-python = ">=3.10"
+dependencies = ["torch>=2.6,<3"]
+
+[tool.setuptools]
+packages = ["opennpu_sim"]

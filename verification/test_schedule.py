@@ -18,7 +18,12 @@ class SchedulingTests(unittest.TestCase):
             self.assertEqual(int(row["tiles"]),tiles)
             self.assertEqual(int(row["cycles"]),cycles)
             self.assertEqual(int(row["active"]),min(tiles,clusters))
-            us = max(cycles/1200,traffic/tb/1e6)
+            memory = traffic/tb/1e6
+            if name == "h100":
+                bursts = (traffic+4095)//4096
+                memory = ((bursts*768+624)//625)/1200
+            self.assertAlmostEqual(float(row["memory_us"]),memory,places=6)
+            us = max(cycles/1200,memory)
             self.assertAlmostEqual(float(row["model_us"]),us,places=6)
             self.assertAlmostEqual(float(row["useful_TOPS"]),ops/us/1e6,places=5)
             self.assertAlmostEqual(float(row["gpu_floor_us"]),
@@ -26,3 +31,6 @@ class SchedulingTests(unittest.TestCase):
 
     def test_a100(self):
         self.compare("a100",64,2,624,2.039)
+
+    def test_h100(self):
+        self.compare("h100",208,4,1979,3.35)

@@ -20,3 +20,9 @@ The initial verification environment used Apple silicon, Apple Clang 21, Python 
 ## Model verification
 
 `make models` runs all three deterministic fixtures. ViT consumes four 2 × 2 image patches plus a class token. GPT-2 uses four tokens and a causal mask. Both use a reduced two-head block with width eight, pre-normalization, a 32-channel GELU feed-forward layer and synthetic weights. At each projection the emulator executes the INT8 tensor and vector commands. Host code handles normalization, softmax, activation and residuals. Independent Python calculations check attention context, residuals, normalized output and logits. The [Miira XS test](../miira/README.md) verifies real projection shapes and streaming state continuity. These checks cover arithmetic and data movement without claiming trained-model quality.
+
+## Architecture studies and trained inference
+
+v2.0 and v3.0 check a 64-cluster and 208-cluster scheduler, respectively, against an independent closed form across six matrix shapes. v3.0 also checks striped burst service and aliasing. Both studies remain analytical comparisons against published GPU bounds.
+
+For the full suite including the trained PyTorch run, prepare `make torch-env` and `make llm-data`, then use `make -j4 full-test`. See [the PyTorch backend](../pytorch/backend/README.md) for the exact checkpoint, fallback behavior, quantization and measurements. Core verification remains independent of PyTorch and its model files.

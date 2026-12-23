@@ -6,7 +6,7 @@ SIM := build/open-npu
 .PHONY: all test demo study
 all: $(SIM) build/npu-emu build/npu-vlog
 
-$(SIM): simulator/src/core/main.cpp
+$(SIM): simulator/src/core/main.cpp simulator/src/core/functional.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $< -o $@
 
@@ -47,7 +47,7 @@ verify: functional cpu demo study
 
 .PHONY: ui
 ui: build/npu build/npu-vlog
-build/npu: $(wildcard */src/ui/*.swift)
+build/npu: $(wildcard */src/ui/*.swift pytorch/backend/*/src/ui/*.swift)
 	mkdir -p build
 	swiftc -module-cache-path build/swift-cache -parse-as-library $^ -o $@
 
@@ -141,3 +141,39 @@ a100: build/a100
 	./build/a100
 	$(PYTHON) -m unittest verification.test_schedule.SchedulingTests.test_a100 -v
 verify: a100
+
+.PHONY: h100
+build/h100: asic/src/core/compare.cpp asic/src/core/schedule.hpp asic/src/core/budget.hpp asic/src/core/channels.hpp build/rtl.hpp
+	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 -DPROFILE_H -Ibuild $< -o $@
+h100: build/h100
+	./build/h100
+	$(PYTHON) -m unittest verification.test_schedule.SchedulingTests.test_h100 -v
+verify: h100
+
+.PHONY: report
+report:
+	mkdir -p build/techreport
+	cd latex/techreport && TEXINPUTS=.:../../submodules/preprint-latex-template/latex/preprint-template//: latexmk -g -pdf -interaction=nonstopmode -halt-on-error -outdir=../../build/techreport main.tex
+	cp build/techreport/main.pdf latex/techreport/OpenNPU.pdf
+
+TORCH_DIR := pytorch/backend/opennpu-sim
+TORCH_PYTHON ?= $(if $(wildcard build/venv/bin/python),build/venv/bin/python,$(PYTHON))
+.PHONY: torch torch-test
+build/libopennpu.so: $(TORCH_DIR)/src/core/bridge.cpp $(DEVICE_DEPS) simulator/src/core/functional.hpp
+	$(CXX) $(CXXFLAGS) -std=c++17 -fPIC -shared $(INCLUDES) -Isimulator/src/core $< $(DEVICE) -o $@
+torch: build/libopennpu.so
+torch-test: torch
+	PYTHONPATH=$(TORCH_DIR) $(TORCH_PYTHON) -m unittest discover -s $(TORCH_DIR)/tests -v
+
+CHECKPOINT ?= build/models-data/tinystories
+.PHONY: llm
+llm: torch
+	$(TORCH_PYTHON) $(TORCH_DIR)/generate.py "$(CHECKPOINT)"
+
+.PHONY: torch-env llm-data full-test
+torch-env:
+	uv venv --allow-existing --python 3.13 build/venv
+	uv pip install --python build/venv/bin/python -r $(TORCH_DIR)/requirements.txt
+llm-data:
+	$(PYTHON) $(TORCH_DIR)/fetch_fixture.py
+full-test: verify torch-test llm

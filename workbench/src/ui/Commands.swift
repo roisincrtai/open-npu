@@ -7,6 +7,7 @@ struct Command: Identifiable {
     let detail: String
     static let all = [
         .verify,
+        .full,
         .compile,
         .cpu,
         Command(id: "tile", title: "Tensor tile", symbol: "square.grid.3x3",
@@ -16,9 +17,12 @@ struct Command: Identifiable {
         .products,
         .network,
         .models,
+        .torchTests,
+        .llm,
         .budget,
         .fpga,
         .a100,
+        .h100,
         .demo,
         Command(id: "study", title: "Performance study", symbol: "chart.bar",
                 detail: "Inspect throughput and memory bandwidth ceilings.")
