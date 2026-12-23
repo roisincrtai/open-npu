@@ -11,6 +11,7 @@ struct Command: Identifiable {
         .cpu,
         Command(id: "tile", title: "Tensor tile", symbol: "square.grid.3x3",
                 detail: "Check partial tiles, stalls and integer wraparound."),
+        .soc,
         .demo,
         Command(id: "study", title: "Performance study", symbol: "chart.bar",
                 detail: "Inspect throughput and memory bandwidth ceilings.")

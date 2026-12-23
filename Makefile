@@ -55,3 +55,15 @@ build/tile: verification/src/core/tile.cpp emulator/src/core/tile.hpp build/rtl.
 tile: build/tile
 	./build/tile
 verify: tile
+
+EMU := emulator/src/core
+INCLUDES := -Ibuild -I$(EMU) -Ifirmware/src/core
+DEVICE := $(EMU)/system.cpp $(EMU)/validate.cpp
+DEVICE_DEPS := $(DEVICE) $(wildcard $(EMU)/*.hpp firmware/src/core/*.hpp) build/rtl.hpp
+build/npu-emu: $(EMU)/main.cpp $(DEVICE_DEPS)
+	$(CXX) $(CXXFLAGS) -std=c++17 $(INCLUDES) $< $(DEVICE) -o $@
+
+.PHONY: soc
+soc: build/npu-emu $(SIM)
+	$(PYTHON) -m unittest verification.test_soc -v
+verify: soc
