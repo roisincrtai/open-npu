@@ -33,7 +33,6 @@ rtl/switch/rack_switch.sv
 rtl/core/npu_soc.sv
 rtl/core/chip.sv
 rtl/opennpu.sv
-rtl/fpga/ulx3s.sv
 rtl/fpga/fpga_uart.sv
 rtl/pcie/request.sv
 rtl/pcie/completion.sv

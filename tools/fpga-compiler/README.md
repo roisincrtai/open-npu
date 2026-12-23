@@ -1,10 +1,31 @@
 # onfpga
 
-`onfpga` is a standalone C++17 compiler for OpenNPU's programmable logic fabric. It reads SystemVerilog through the project [Verilog front end](../../verilog/README.md). Synthesis can export portable LUT and register RTL without choosing a board. Placement, routing and bit generation target a specific fabric geometry.
+The standalone C++17 toolchain reads SystemVerilog with the [OpenNPU front end](../../verilog/README.md). `onfpga synth` produces portable LUT, register and memory logic. `onfpga-device` consumes that netlist, a target architecture, device data and pin assignments. A board change within the supported architecture can reuse the same synthesis output.
 
-An `.onbits` file configures the [OpenNPU fabric](../../rtl/fpga/fabric/) over its synchronous serial port. A physical board requires the fabric itself to be implemented first. The compiler has no native AMD Versal PDI, Agilex or HAPS device backend. The [VPK180 example](../../rtl/fpga/vpk180/) exercises the board's switch and LED signal interface in RTL. Pin constraints, physical routing, timing closure and board bring-up are pending. Do not send these files to a vendor configuration port.
+## Native device flow
 
-## Build and run
+```sh
+make fpga-synth
+make FPGA_PROFILE=examples/fpga/nexys-video/target.mk fpga-native-test
+make FPGA_PROFILE=examples/fpga/nexys-a7/target.mk fpga-native-test
+```
+
+The default top is [opennpu_board](../../rtl/fpga/opennpu_board.sv) with the compiled monitor, INT8 lane selection, command queue, tensor array, DMA, synchronous scratchpad and UART staging memory. Its peer inputs are tied inactive. This build excludes the external AXI memory interface and physical host and network links.
+
+* `make fpga-synth` takes `FPGA_TOP`, `FPGA_DESIGN` (output name) and `FPGA_SOURCES` (ordered sources). The defaults build the serial chip in `outputs/fpga/opennpu_board/`. Check `run.status` before reusing a netlist.
+* `make fpga-native` takes `FPGA_FAMILY`, `FPGA_DB`, `FPGA_PINS`, `FPGA_NETLIST` and `FPGA_RUN`. Set them directly with a local database or use an [example profile](../../examples/fpga/). Profiles contain Make settings and optional data preparation. No package is selected by default. A pins file has one logical bit name and package pin per line. Use `clk` for the clock and indexed bit names such as `rx[0]` for other signals. Supply each port and pad once.
+* `make fpga-native-test` runs the physical flow and the [serial chip regression](../../tests/fpga/native.cpp). Use `fpga-native` for other top modules. `make fpga-chip-test` checks the default netlist before placement without downloading data.
+* The [ONNET reader](src/physical/read.cpp) validates drivers, topological order and LUT inputs. The [placer](src/physical/place.cpp) relaxes wire lengths with fixed memory and I/O anchors, then partitions available sites by capacity. The [router](src/physical/route.cpp) grows trees backwards from each sink, reroutes contested nets, and checks continuity and exclusive track ownership. The objective uses distance and congestion. Timing analysis remains open.
+* The [Series-7 mapper](src/targets/series7/map.cpp) packs single-consumer next-state LUTs with flip-flops. It divides memories across RAMB18E1 sites with high-address selection held on stalled reads. It uses one global clock, LVCMOS33 I/O and a subset of the available routing resources. It uses LUTs for arithmetic. Other device architectures require their own resource mapping and frame encoding.
+* The [image writer](src/targets/series7/image.cpp) encodes selected features, ECC, row padding and configuration packets. It reads the temporary binary back, compares all frame words and verifies packet CRCs. The mapper decodes each used routing selection and LUT from these frames before publishing `build/fpga/<run>.bin`. Run `build/onfpga-device verify-series7 DATABASE BINARY` to recheck packet integrity and device ID independently of the netlist.
+
+The physical run writes `sites.place`, `wires.route`, `features.txt`, `configured.net` and `device.status` under `outputs/fpga/<run>/`. Require a successful exit and `verified` status. An interrupted or failed run can leave an older binary in place. The post-map test uses decoded LUT contents, checked route selections and the mapper’s register, RAM and port bindings. It compares all nine output bits with compiled RTL each cycle. This check cannot establish electrical behavior, clock limits, correct device startup or on-board operation.
+
+## Programmable fabric
+
+An `.onbits` file configures the [OpenNPU fabric](../../rtl/fpga/fabric/) over its synchronous serial port. A physical board requires the fabric itself to be implemented first. The [VPK180 example](../../examples/fpga/vpk180/) exercises switch and LED signals in RTL. Native Versal PDI, Agilex and HAPS implementations remain pending. Never send an `.onbits` image to a device configuration port.
+
+### Build and run
 
 From the repository root, use a C++17 compiler and Make. The compiler runs without LLVM, a vendor SDK or an external EDA executable.
 
@@ -12,7 +33,7 @@ From the repository root, use a C++17 compiler and Make. The compiler runs witho
 make -j4 fpga-compiler
 build/onfpga synth --top tensor_lane rtl/compute/tensor_lane.sv
 profile=tools/fpga-compiler/fabrics/gpio8.fabric
-build/onfpga bitstream --top accumulate --name demo --fabric "$profile" rtl/fpga/vpk180/accumulate.sv
+build/onfpga bitstream --top accumulate --name demo --fabric "$profile" examples/fpga/vpk180/accumulate.sv
 build/onfpga unpack --name demo --fabric "$profile"
 build/onfpga fabric --name demo --fabric "$profile"
 make fpga-compiler-test
@@ -45,7 +66,7 @@ The front end accepts the project's unsigned, single-clock [RTL dialect](../../v
 
 The [mapper](src/core/netlist.cpp) absorbs upstream gates into LUT cuts, evaluates truth tables, removes redundant pins and shares equal nodes. Use `--lut 3` through `--lut 6` to constrain cut size. The default is six or the selected fabric's LUT size. Each LUT input can select any lane of the previous row or a global signal. [Placement](src/core/place.cpp) assigns levels in reverse dependency order and reserves forwarding LUTs for live nets. [Routing](src/core/route.cpp) selects the tracks, traces every connection back to the original net and verifies truth tables and destination pins.
 
-The placer is heuristic. Overfull rows, routing congestion, incompatible RAMs and insufficient depth fail compilation. The compiler bounds graph expansion at 300,000 nodes and profiles at one million sites. Generated RTL can contain buses wider than the local simulator's 64-bit limit. For wide configurations use `unpack` for functional checks. The current flow covers individual chip blocks and hierarchies. Full-chip mapping still needs further memory support, including the asynchronous scratchpad and descriptor bypass, and a larger routing architecture.
+The placer is heuristic. Overfull rows, routing congestion, incompatible RAMs and insufficient depth fail compilation. The compiler bounds graph expansion at 3,000,000 nodes and profiles at one million sites. Generated RTL can contain buses wider than the local simulator's 64-bit limit. For wide configurations use `unpack` for functional checks. Large asynchronous memories remain unsupported. A tied-off memory path can be pruned only if none of its outputs reaches a live LUT, register, memory port or top-level output. The [command bank](../../rtl/control/command_bank.sv) separates the first-write bypass from the registered RAM read.
 
 ## Fabric and image format
 

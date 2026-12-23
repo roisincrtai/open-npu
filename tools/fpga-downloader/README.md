@@ -27,7 +27,7 @@ FPGA_MODE=download FPGA_FILE=result.bin FPGA_BYTES=65536 make transfer
 
 ## ULX3S fixed bring-up fixture
 
-The [structural top](../../rtl/fpga/ulx3s.sv) connects a RISC-V controller, firmware ROM, a fixed five-descriptor queue, scratch RAM, 64 MAC lanes, vector addition, requantization and output comparison. The scriptable [emulator](../../simulator/emulator/README.md) runs other inputs. The board top deliberately uses one repeatable known-answer vector.
+The [structural top](../../examples/fpga/ulx3s/ulx3s.sv) connects a RISC-V controller, firmware ROM, a fixed five-descriptor queue, scratch RAM, 64 MAC lanes, vector addition, requantization and output comparison. The scriptable [emulator](../../simulator/emulator/README.md) runs other inputs. The board top deliberately uses one repeatable known-answer vector.
 
 `make fpga` compiles the hardware with our [Verilog compiler](../../verilog/README.md) and executes the top through the C++ backend. A clean run takes 295 modeled cycles after reset. A second run flips a stored result bit. A third verifies recovery. The output sequence must be A5, E1, A5 in hexadecimal.
 
@@ -37,6 +37,6 @@ The [structural top](../../rtl/fpga/ulx3s.sv) connects a RISC-V controller, firm
 | A5 | Correct sequence and values |
 | E1 | Firmware trap, wrong address or wrong byte |
 
-The [candidate constraints](ulx3s.lpf) target the 25 MHz clock, active-low button and eight LEDs. Confirm the board revision and reset wiring before use. The intended procedure is to hold reset low over a clock edge, release it and check the LED byte. Capture the device revision, bitstream digest, achieved timing, measured output and reset behavior for a hardware report.
+The [candidate constraints](../../examples/fpga/ulx3s/ulx3s.lpf) target the 25 MHz clock, active-low button and eight LEDs. Confirm the board revision and reset wiring before use. The intended procedure is to hold reset low over a clock edge, release it and check the LED byte. Capture the device revision, bitstream digest, achieved timing, measured output and reset behavior for a hardware report.
 
-**Physical verification pending.** No FPGA mapping, placement, routing, timing closure, bitstream generation or board test is claimed. The independent physical toolchain remains work to do. Asynchronous memory reads, combinational division and the input mux network require resource and timing studies. The HDL translator models two-state logic and cannot detect unknown-state startup issues.
+**Physical verification pending.** The [native compiler](../fpga-compiler/README.md) currently targets Series-7 examples. ULX3S needs an ECP5 backend and physical testing. Asynchronous memory reads, combinational division and the input mux network require resource and timing studies. The HDL translator models two-state logic and cannot detect unknown-state startup issues.

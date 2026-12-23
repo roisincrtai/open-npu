@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 profiles=tools/fpga-compiler/fabrics
-gpio=rtl/fpga/vpk180/accumulate.sv
+gpio=examples/fpga/vpk180/accumulate.sv
 lane=rtl/compute/tensor_lane.sv
 dir=outputs/fpga
 mkdir -p build/fpga "$dir"
@@ -23,7 +23,7 @@ compile fabric --name test_compact --fabric "$profiles/compact.fabric"
 compile bitstream --top tensor_lane --name test_tensor --fabric "$profiles/tensor.fabric" "$lane"
 compile unpack --name test_tensor --fabric "$profiles/tensor.fabric"
 PATH=/nonexistent build/npu-vlog rtl/fpga/fabric/cell.sv rtl/fpga/fabric/row.sv \
-    rtl/fpga/fabric/fabric.sv rtl/fpga/vpk180/gpio.sv "$gpio" \
+    rtl/fpga/fabric/fabric.sv examples/fpga/vpk180/gpio.sv "$gpio" \
     "$dir/test_gpio/mapped.sv" "$dir/test_compact/fabric.sv" \
     "$lane" "$dir/test_tensor/mapped.sv" "$dir/test_tensor/configured.sv" >build/fpga/check.hpp
 "$CXX" -std=c++17 -O0 -UNDEBUG -Ibuild/fpga tests/fpga/check.cpp -o build/fpga/check
@@ -65,6 +65,24 @@ reject 'capacity' bitstream --top tensor_lane --name test_over --fabric "$profil
 reject 'invalid output name' synth --name ../escape --top accumulate "$gpio"
 reject 'wrong configuration length' unpack --fabric "$profiles/compact.fabric" --name test_gpio
 reject 'unsupported RAM access' synth --top scratch rtl/memory/scratch.sv
+# Only a statically disconnected asynchronous RAM can be dropped.
+cat >"$dir/test_async.sv" <<'RTL'
+module async_store(input wire clk, input wire [5:0] addr, input wire data, output wire q);
+    logic mem [0:63];
+    assign q = mem[addr];
+    always_ff @(posedge clk) begin
+        if (data) mem[addr] <= data;
+    end
+endmodule
+RTL
+cat >"$dir/test_live.sv" <<'RTL'
+module live_store(input wire clk, input wire [5:0] addr, input wire data, output wire q);
+    wire value;
+    async_store store(.clk(clk), .addr(addr), .data(data), .q(value));
+    assign q = data & value;
+endmodule
+RTL
+reject 'unsupported RAM access' synth --top live_store "$dir/test_async.sv" "$dir/test_live.sv"
 reject 'incompatible RAM' place --top staging_ram --name test_ram_bad --fabric "$profiles/scratch.fabric" rtl/fpga/staging_ram.sv
 cp build/fpga/test_ram.onbits build/fpga/test_corrupt.onbits
 printf '\001' | dd of=build/fpga/test_corrupt.onbits bs=1 seek=77 conv=notrunc 2>/dev/null

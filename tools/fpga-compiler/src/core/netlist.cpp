@@ -61,11 +61,22 @@ unsigned Netlist::gate(unsigned a,unsigned b,unsigned c,unsigned mask) {
     auto key=std::make_pair(pins,truth);
     auto found=table.find(key);
     if(found!=table.end()) return found->second;
-    if(nodes.size()>=300000) throw std::runtime_error("logic expansion limit");
+    if(nodes.size()>=3000000) throw std::runtime_error("logic expansion limit");
     unsigned id=nodes.size();
     nodes.push_back({pins,truth,{}});
     table.emplace(key,id);
     return id;
+}
+
+void Netlist::verify_live_cones() const {
+    auto check=[&](unsigned id) {
+        if(unsupported.count(id))
+            throw std::invalid_argument("unsupported RAM access pattern for "+nodes.at(id).name);
+    };
+    for(auto id:order()) for(auto pin:nodes[id].pins) check(pin);
+    for(auto id:outputs) check(id);
+    for(auto id:next) check(id);
+    for(auto& ram:banks) for(auto id:ram.ports) check(id);
 }
 
 Bits Netlist::order() const {

@@ -1,0 +1,12 @@
+clk V9
+reset_n[0] V8
+rx[0] V7
+tx[0] W7
+led[0] Y6
+led[1] AA6
+led[2] AA8
+led[3] AB8
+led[4] R6
+led[5] T6
+led[6] AB7
+led[7] AB6

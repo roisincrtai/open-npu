@@ -12,11 +12,11 @@ Start at [opennpu.sv](opennpu.sv). The chip accepts a complete descriptor on eac
 | Local memory | [128 KiB scratchpad](memory/scratch.sv), [synchronous SRAM banks](memory/sram_bank.sv), [burst channel](memory/burst_channel.sv) |
 | Direct peers | [Sender](link/peer_tx.sv), [serializer](link/link_tx.sv), [receiver](link/peer_rx.sv), [deserializer](link/link_rx.sv) |
 | Rack | [Source arbitration](switch/open_switch.sv), [PCIe windows](switch/pcie_ntb.sv), [rack crossbar](switch/rack_switch.sv), [egress](switch/rack_arbiter.sv) |
-| FPGA | [External memory](fpga/evaluation.sv), [serial board](fpga/opennpu_board.sv), [ULX3S fixed test](fpga/ulx3s.sv) |
+| FPGA | [External memory](fpga/evaluation.sv), [serial board](fpga/opennpu_board.sv), [ULX3S fixed test](../examples/fpga/ulx3s/ulx3s.sv) |
 
 ## FPGA implementation
 
-The [programmable logic fabric](fpga/fabric/) and [VPK180 GPIO example](fpga/vpk180/) are separate hardware targets. The [native C++ FPGA tools](../tools/fpga-compiler/README.md) generate and test configurations for this fabric. The chip package below contains the RTL sources for board integration.
+[Synthesis](../tools/fpga-compiler/README.md) uses portable RTL. Select a [device profile](../examples/fpga/) after synthesis to map the serial top. The [programmable logic fabric](fpga/fabric/) has a separate configuration interface.
 
 Run `make fpga-rtl` to assemble the ROM and produce `outputs/fpga/opennpu.sv` locally. The source includes the default packed INT8 lane. Pick a top below. The FPGA tops tie `bram` high, selecting [four synchronous byte banks](fpga/scratch_bram.sv) with registered read data. Reads hold until the consuming engine advances. The direct host model ties it low for the combinational-read configuration. Keep this selector constant throughout operation.
 
@@ -34,4 +34,4 @@ Run `make fpga-rtl` to assemble the ROM and produce `outputs/fpga/opennpu.sv` lo
 
 ## Compile
 
-`make firmware compile` assembles the control ROM and compiles the ordered [file list](files.f) with a profile and one packed implementation. The native output is a clocked RTL object for verification. The analytical [bandwidth counter](../tools/design/studies/bandwidth_budget.sv) is excluded from that file list. `make fpga-eval` runs the [evaluation suites](../tools/fpga-downloader/README.md). No FPGA bitstream, HBM PHY, PCIe PHY or routed timing result is included.
+`make firmware compile` assembles the control ROM and compiles the ordered [file list](files.f) with a profile and one packed implementation. The native output is a clocked RTL object for verification. The analytical [bandwidth counter](../tools/design/studies/bandwidth_budget.sv) is excluded from that file list. `make fpga-eval` runs the [evaluation suites](../tools/fpga-downloader/README.md). Native FPGA images are generated locally. HBM and PCIe PHYs, timing closure and physical board validation remain pending.

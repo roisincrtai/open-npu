@@ -28,6 +28,8 @@ struct Netlist {
     unsigned arity=6;
     bool clock=false;
     Bits inputs, state, next, outputs;
+    std::set<unsigned> unsupported;
+    void verify_live_cones() const;
     std::vector<string> labels;
     std::map<std::pair<Bits,uint64_t>,unsigned> table;
     unsigned source(const string&);

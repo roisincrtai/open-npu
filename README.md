@@ -122,9 +122,17 @@ A proposed 208-cluster design with 2,048 BF16 fused multiply-add units per clust
 
 ## FPGA evaluation
 
-The standalone [onfpga compiler](tools/fpga-compiler/README.md) synthesizes RTL, places LUTs and RAMs, routes signals and emits configuration bits for the [OpenNPU programmable fabric](rtl/fpga/fabric/). `make fpga-compiler-test` verifies serial configuration and compares decoded designs with the source RTL. The `.onbits` format requires a running OpenNPU fabric. Native device images and full-chip placement remain pending.
+The [onfpga compiler](tools/fpga-compiler/README.md) synthesizes the serial OpenNPU chip and its RV32 monitor once. A [target profile](examples/fpga/) selects the device database and package pins for placement, routing and native configuration. The experimental Series-7 backend emits a separate raw configuration stream for each device.
 
-[Evaluation targets](tools/fpga-downloader/README.md) include AMD VPK180 for compute and direct links, Altera Agilex 7 M-Series for HBM2e integration, and Synopsys HAPS-200 for multi-FPGA partitioning. `make fpga-rtl` assembles the firmware ROM and packages the SystemVerilog in `outputs/fpga/opennpu.sv`. `make fpga-eval` exercises the portable [AXI master](rtl/fpga/opennpu_axi.sv), synchronous RAMs and serial interface. The [serial board top](rtl/fpga/opennpu_board.sv) loads commands and data, executes the queue and returns results through the UART. Physical adapters, mapping and board measurements remain pending.
+```sh
+make fpga-synth
+make FPGA_PROFILE=examples/fpga/nexys-video/target.mk fpga-native-test
+make FPGA_PROFILE=examples/fpga/nexys-a7/target.mk fpga-native-test
+```
+
+The first run downloads pinned device data. Reports and netlists go to `outputs/fpga/` and binary images to `build/fpga/`. The tests check routing, frame integrity and cycle-by-cycle UART and LED behavior. Timing closure and physical programming remain pending. The separate `.onbits` format configures the [OpenNPU fabric](rtl/fpga/fabric/).
+
+[Evaluation targets](tools/fpga-downloader/README.md) include AMD VPK180 for compute and direct links, Altera Agilex 7 M-Series for HBM2e integration, and Synopsys HAPS-200 for multi-FPGA partitioning. `make fpga-rtl` assembles the firmware ROM and packages the SystemVerilog in `outputs/fpga/opennpu.sv`. `make fpga-eval` exercises the portable [AXI master](rtl/fpga/opennpu_axi.sv), synchronous RAMs and serial interface. The [serial board top](rtl/fpga/opennpu_board.sv) loads commands and data, executes the queue and returns results through the UART. Those platforms still require device backends, physical adapters and board measurements.
 
 ## Separate tools and CLI
 
@@ -165,6 +173,7 @@ build/npu fpga
 | `network` | [Switchless open-link](simulator/open-link/README.md) within each 16-NPU node and [open-switch](simulator/open-switch/README.md) between servers in one rack |
 | `models` | Reduced ViT and GPT-2 blocks plus the [Miira XS mixer fixture](tests/workloads/miira/README.md) with pinned tokenizer and config, deterministic synthetic weights and a host recurrence |
 | `budget`, `study`, `a100`, `h100` | [ASIC bounds](tools/design/README.md) and [scaling assumptions](tools/design/studies/README.md) |
+| `fpga-chip-test` | Compare the synthesized serial chip against compiled RTL through GEMM, fault and recovery |
 | `fpga-compiler-test` | [FPGA toolchain](tools/fpga-compiler/README.md) from SystemVerilog to configured logic, including RV32, tensor lanes, packed products and RAM |
 | `fpga` | [ULX3S RTL](tools/fpga-downloader/README.md) with a known answer, error injection and reset recovery |
 

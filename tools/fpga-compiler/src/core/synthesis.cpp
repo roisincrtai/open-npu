@@ -15,6 +15,7 @@ struct Scope {
     std::vector<std::unique_ptr<Scope>> children;
     std::map<string,unsigned> offsets;
     Arrays arrays;
+    bool opaque=false;
     struct RamPort {
         unsigned bank;
         string address;
@@ -84,6 +85,22 @@ struct Scope {
         if(!rtl.writes.empty() && (!rtl.nets.count("clk") || rtl.nets.at("clk").kind!="input wire"
                                  || rtl.nets.at("clk").width!=1))
             throw std::invalid_argument("posedge clk must be a scalar port");
+        // A board top can tie off an entire asynchronous memory path.
+        // Mark each output independently and prove it is absent from every
+        // live cone after constant propagation. A live output is a hard error.
+        opaque=!prefix.empty() && rtl.children.empty() && !rtl.writes.empty() &&
+            std::all_of(rtl.writes.begin(),rtl.writes.end(),[&](const auto& w) {
+                return rtl.nets.at(w.target).depth>32;
+            });
+        if(opaque) {
+            for(auto& [id,net]:rtl.nets) if(net.kind=="output wire")
+                for(unsigned bit=0;bit<net.width;++bit) {
+                    unsigned v=graph.source(label(id,bit));
+                    values[id].push_back(v);
+                    graph.unsupported.insert(v);
+                }
+            return;
+        }
         for(const auto& [id,net]:rtl.nets) if(net.depth) {
             if(net.kind!="logic") throw std::invalid_argument("unsupported array port "+id);
             if(net.depth<=32 && !(net.depth&(net.depth-1))) arrays[id]=net.width;
@@ -118,6 +135,7 @@ struct Scope {
         }
     }
     void finish() {
+        if(opaque) return;
         for(auto& child:children) child->finish();
         std::set<string> written;
         for(auto& [id,port]:memories) bind_memory(port);
@@ -166,6 +184,7 @@ Netlist synthesize(const std::vector<string>& files,const string& top,unsigned a
     graph.clock=lib.at(top).nets.count("clk");
     Scope root(lib,graph,top);
     root.finish();
+    graph.verify_live_cones();
     if(graph.outputs.empty()) throw std::invalid_argument("no outputs");
     return graph;
 }

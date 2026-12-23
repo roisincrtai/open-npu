@@ -143,12 +143,7 @@ budget: build/budget
 	@for v in 0 -1 nan 1.1; do if build/budget 64 64 1 2 400 600 $$v > /dev/null 2>&1; then exit 1; fi; done
 verify: budget
 
-.PHONY: fpga
-build/board: tools/fpga-downloader/src/core/selftest.cpp build/rtl.hpp
-	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 -Ibuild $< -o $@
-fpga: build/board
-	./build/board
-verify: fpga
+include examples/fpga/Makefile.inc
 
 build/OpenNPU.icns: docs/brand/AppIcon.svg tools/workbench/Icon.swift
 	mkdir -p build
@@ -259,18 +254,11 @@ burst-test: build/burst-test
 	build/burst-test
 verify: burst-test
 
-.PHONY: external-dma fpga-eval eval-vpk180 eval-agilex7 eval-haps200
+.PHONY: external-dma fpga-eval
 build/evaluation: tests/rtl/evaluation.cpp build/chip.o
 	$(CXX) $(CXXFLAGS) -std=c++17 -UNDEBUG -Ibuild $^ -o $@
 external-dma: build/evaluation
 	build/evaluation
-eval-vpk180: external-dma peer-test uart-test
-	@echo 'VPK180 portable RTL passed. LPDDR4 adapter, transceiver mapping and physical test pending.'
-eval-agilex7: external-dma burst-test pcie-test
-	@echo 'Agilex 7 portable RTL passed. HBM2e adapter, PCIe hard block and physical test pending.'
-eval-haps200: peer-test rack-test network
-	@echo 'HAPS-200 portable RTL passed. Partition mapping and physical test pending.'
-fpga-eval: eval-vpk180 eval-agilex7 eval-haps200
 verify: fpga-eval
 
 .PHONY: fpga-rtl bram-test

@@ -1,0 +1,12 @@
+clk C17
+reset_n[0] D18
+rx[0] E18
+tx[0] G17
+led[0] H17
+led[1] K15
+led[2] J13
+led[3] N14
+led[4] R18
+led[5] V17
+led[6] U17
+led[7] U16
