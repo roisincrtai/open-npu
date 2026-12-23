@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="name">
+  <title id="name">OpenNPU</title>
+  <g id="symbol">
+    <path fill="#2854e8" d="M10 88V40L40 10H88L70 28H48L28 48V80L48 100H60L78 118H40Z"/>
+    <path fill="#00ac93" d="M118 40V88L88 118H84L66 100H80L100 80V48L80 28H76L94 10Z"/>
+    <path fill="#2854e8" d="M38 81V47L48 37H55L74 61V45L82 37L90 45V81L80 91H74L54 66V83L46 91Z"/>
+  </g>
+</svg>

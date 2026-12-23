@@ -13,7 +13,12 @@ struct Net {
 class Module {
     std::map<string, Net> nets;
     std::vector<string> comb, sample, commit;
-    string name;
+    string name,port_prefix;
+    void source(string);
+    using Interface = std::map<string,Net>;
+    static inline std::map<string,Interface> library;
+    std::map<string,string> instances;
+    void instantiate(const string&,const string&,string);
     enum Phase { header, ports, logic, clocked, closed, done } phase = header;
     string expression(string text) const;
     void parse(string line);

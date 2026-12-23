@@ -6,7 +6,7 @@ namespace hdl {
 // Only unsigned operations are part of this dialect. Parenthesize mixed
 // precedence expressions. Array accesses are checked by the emulator.
 string Module::expression(string text) const {
-    static const std::regex token(R"(\s*([0-9]+'[hd][0-9a-fA-F]+|[0-9]+|[A-Za-z_]\w*|<<|>>|==|!=|<=|>=|&&|\|\||[()!~+*/%&|^?:<>\[\]-]))");
+    static const std::regex token(R"(\s*([0-9]+'[hdb][0-9a-fA-F]+|[0-9]+|[A-Za-z_]\w*|<<|>>|==|!=|<=|>=|&&|\|\||[()!~+*/%&|^?:<>\[\]-]))");
     static const std::regex select(R"(\[([0-9]+)(?::([0-9]+))?\])");
     string out;
     while (!text.empty()) {
@@ -20,10 +20,10 @@ string Module::expression(string text) const {
             unsigned bits = pos == string::npos ? 32 : std::stoul(t.substr(0,pos));
             string digits = pos == string::npos ? t : t.substr(pos+2);
             size_t end;
-            auto n = std::stoull(digits, &end, pos != string::npos && t[pos+1]=='h' ? 16 : 10);
-            if ((bits != 32 && bits != 64) || (bits == 32 && n > 0xffffffffu) || end != digits.size())
+            auto n = std::stoull(digits, &end, pos == string::npos ? 10 : t[pos+1]=='h' ? 16 : t[pos+1]=='b' ? 2 : 10);
+            if (!bits || bits>64 || (bits<64 && n >= (1ull<<bits)) || end != digits.size())
                 throw std::invalid_argument("unsupported literal " + t);
-            t = std::to_string(n) + (bits == 64 ? "ull" : "u");
+            t = std::to_string(n) + (bits > 32 ? "ull" : "u");
         } else if (isalpha(t.front()) || t.front() == '_') {
             if (!nets.count(t)) throw std::invalid_argument("unknown net " + t);
             const auto& net = nets.at(t);

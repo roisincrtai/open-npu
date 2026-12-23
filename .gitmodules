@@ -1,3 +1,6 @@
 [submodule "miira-llm"]
 	path = submodules/miira-llm
 	url = git@github.com:roisincrtai/miira-llm.git
+[submodule "submodules/preprint-latex-template"]
+	path = submodules/preprint-latex-template
+	url = https://github.com/roisincrtai/preprint-latex-template.git

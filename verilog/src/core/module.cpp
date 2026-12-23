@@ -16,9 +16,13 @@ Module::Module(const string& path) {
             line = line.substr(0, line.find("//"));
             auto start = line.find_first_not_of(" \t\r");
             if (start != string::npos)
-                parse(line.substr(start, line.find_last_not_of(" \t\r") - start + 1));
+                source(line.substr(start, line.find_last_not_of(" \t\r") - start + 1));
         }
         if (phase != done) throw std::invalid_argument("incomplete module");
+        if (library.count(name)) throw std::invalid_argument("duplicate module "+name);
+        auto& ports_for_module=library[name];
+        for (const auto& [id,net]:nets)
+            if (net.kind.find(' ')!=string::npos) ports_for_module[id]=net;
     } catch (const std::exception& e) {
         throw std::runtime_error(path + ":" + std::to_string(number) + ": " + e.what());
     }
@@ -45,6 +49,10 @@ void Module::parse(string line) {
     if (phase == clocked && line == "end") { phase = closed; return; }
     if ((phase == closed || phase == logic) && line == "endmodule") { phase = done; return; }
     if (phase == logic && regex_match(line,m,connect)) { assign(m[1], m[2]); return; }
+    static const std::regex instance(R"((\w+) (\w+) *\((\..*)\);)");
+    if (phase==logic && regex_match(line,m,instance)) {
+        instantiate(m[1],m[2],m[3]); return;
+    }
     if (phase == ports || phase == logic) {
         if (phase == logic && line.back() != ';') throw std::invalid_argument("expected ;");
         if (line.back()==';' || line.back()==',') line.pop_back();
@@ -86,8 +94,13 @@ string Module::emit() const {
         if (net.depth) type = "std::array<"+type+","+std::to_string(net.depth)+">";
         out << "    " << type << " " << id << "{};\n";
     }
+    for (const auto& [id,type]:instances) out << "    " << type << " " << id << "{};\n";
     out << "    void eval() {\n";
+    if (!instances.empty()) {
+        out << "        for (unsigned settle=0;settle<" << instances.size()+2 << ";++settle) {\n";
+    }
     for (const auto& line : comb) out << "        " << line << "\n";
+    if (!instances.empty()) out << "        }\n";
     out << "    }\n    void edge() {\n";
     for (const auto& line : sample) out << "        " << line << "\n";
     for (const auto& line : commit) out << "        " << line << "\n";

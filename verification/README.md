@@ -1,0 +1,22 @@
+# Verification record
+
+Run `make -j4 test` from the repository root. Tests fail on an exception, failed assertion, output disagreement or nonzero runner status. The native tests force assertions on. Use `make functional` for the Python functional subset. The milestone tags identify tested emulator snapshots. The original physical roadmap remains a set of acceptance goals.
+
+| Milestone | Evidence reproduced locally | Outstanding |
+|---|---|---|
+| v0.1 | Mathematical reference, queue simulator, scaling | Hardware |
+| v0.2 | Integer units, control, stalls and exception tests | Formal proof, full ISA conformance |
+| v0.3 | All partial shapes, 69,632 partial sums | Routed tile timing |
+| v0.4 | Polling firmware, descriptor validation and DMA | External memory controller |
+| v0.5 | Synthetic causal transformer layer comparisons | Whole-model deployment |
+| v0.6 | Six packed arithmetic builds and 393,216 cast cases | Integrate variants into the full queue |
+| v0.7 | 240 direct directions, 192 contended frames and two-device output gathering | Electrical SerDes validation |
+| v0.8 | Five Miira-shaped projections, 19 submissions, 6,088,525 modeled cycles | Trained checkpoint, accuracy and token rate |
+| v0.9 | Area, energy and timing budgets | Physical design and power analysis |
+| v1.0 | ULX3S structural RTL known answer, corruption and reset, 207 cycles each | Independent FPGA physical flow and board |
+
+The initial verification environment used Apple silicon, Apple Clang 21, Python 3.15 and Swift 6.4. No external EDA tool executed the design. The Swift UI and CLI share the same Make targets. The compiler accepts a documented subset and is itself under test. Passing simulations provide no silicon guarantees.
+
+## Model verification
+
+`make models` runs all three deterministic fixtures. ViT consumes four 2 × 2 image patches plus a class token. GPT-2 uses four tokens and a causal mask. Both use a reduced two-head block with width eight, pre-normalization, a 32-channel GELU feed-forward layer and synthetic weights. At each projection the emulator executes the INT8 tensor and vector commands. Host code handles normalization, softmax, activation and residuals. Independent Python calculations check attention context, residuals, normalized output and logits. The [Miira XS test](../miira/README.md) verifies real projection shapes and streaming state continuity. These checks cover arithmetic and data movement without claiming trained-model quality.

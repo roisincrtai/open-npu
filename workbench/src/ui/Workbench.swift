@@ -5,11 +5,14 @@ struct Workbench: App {
     init() {
         let args = CommandLine.arguments
         if args.count > 1 {
-            guard args.count == 2 || args[1] == "compile", let action = Command.all.first(where: { $0.id == args[1] }) else {
+            let product = args[1] == "products" && args.count == 3 &&
+                ["1","1.58","4","8","16","32"].contains(args[2])
+            guard args.count == 2 || args[1] == "compile" || product, let action = Command.all.first(where: { $0.id == args[1] }) else {
                 print("Usage: npu [" + Command.all.map(\.id).joined(separator: "|") + "]")
+                print("npu compile [CHILD.v ... TOP.sv]  |  npu products [1|1.58|4|8|16|32]")
                 exit(args[1] == "--help" ? 0 : 2)
             }
-            let process = action.task(files: args.dropFirst(2).map {
+            let process = action.task(files: product ? [args[2]] : args.dropFirst(2).map {
                 URL(fileURLWithPath: $0).standardizedFileURL.path
             })
             do { try process.run() } catch { print(error); exit(1) }
@@ -19,7 +22,7 @@ struct Workbench: App {
     }
 
     var body: some Scene {
-        WindowGroup("Open-NPU") { Console().frame(minWidth: 850, minHeight: 520) }
+        Window("Open-NPU", id: "workbench") { Console().frame(minWidth: 850, minHeight: 520) }
     }
 }
 
@@ -84,17 +87,32 @@ struct Console: View {
             let pipe = Pipe()
             process.standardOutput = pipe
             process.standardError = pipe
+            let summary = ["verify", "models"].contains(command.id)
+            var output = Data()
             var status: Int32 = 1
             do {
                 try process.run()
                 while true {
                     let bytes = pipe.fileHandleForReading.availableData
                     if bytes.isEmpty { break }
+                    if summary { output.append(bytes); continue }
                     let message = String(decoding: bytes, as: UTF8.self)
                     DispatchQueue.main.async { logs[command.id, default: ""] += message }
                 }
                 process.waitUntilExit()
                 status = process.terminationStatus
+                if summary {
+                    let path = "build/" + command.id + ".log"
+                    try output.write(to: Command.root.appendingPathComponent(path), options: .atomic)
+                    let text = String(decoding: output, as: UTF8.self)
+                    let rows = text.split(separator: "\n").filter {
+                        $0.hasPrefix("Ran ") || $0.hasPrefix("ULX3S RTL") || $0.hasPrefix("Packed ") ||
+                        $0.hasPrefix("open-link ") || $0.hasPrefix("FAILED")
+                    }.joined(separator: "\n")
+                    DispatchQueue.main.async {
+                        logs[command.id, default: ""] += rows + "\nFull log in " + path + "\n"
+                    }
+                }
             } catch {
                 DispatchQueue.main.async { logs[command.id] = error.localizedDescription }
             }

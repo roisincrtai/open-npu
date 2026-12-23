@@ -4,13 +4,14 @@ CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic
 SIM := build/open-npu
 
 .PHONY: all test demo study
-all: $(SIM)
+all: $(SIM) build/npu-emu build/npu-vlog
 
 $(SIM): simulator/src/core/main.cpp
 	mkdir -p build
-	$(CXX) $(CXXFLAGS) -std=c++17 $< -o $@
+	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $< -o $@
 
-test: $(SIM) build/npu-vlog
+.PHONY: functional
+functional: $(SIM) build/npu-vlog
 	$(PYTHON) -m unittest discover -s verification/functional -v
 
 demo: $(SIM)
@@ -28,7 +29,7 @@ RTL := $(sort $(wildcard rtl/v*/*.sv))
 compile: build/rtl.hpp
 build/npu-vlog: $(wildcard verilog/src/core/*.cpp verilog/src/core/*.hpp)
 	mkdir -p build
-	$(CXX) $(CXXFLAGS) -std=c++17 verilog/src/core/*.cpp -o $@
+	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 verilog/src/core/*.cpp -o $@
 
 build/rtl.hpp: build/npu-vlog $(RTL)
 	mkdir -p build
@@ -36,12 +37,13 @@ build/rtl.hpp: build/npu-vlog $(RTL)
 	mv $@.tmp $@
 
 build/cpu: verification/src/core/cpu.cpp build/rtl.hpp
-	$(CXX) $(CXXFLAGS) -std=c++17 -Ibuild $< -o $@
+	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 -Ibuild $< -o $@
 
 cpu: build/cpu
 	./build/cpu
 
-verify: test cpu
+test: verify
+verify: functional cpu demo study
 
 .PHONY: ui
 ui: build/npu build/npu-vlog
@@ -51,7 +53,7 @@ build/npu: $(wildcard */src/ui/*.swift)
 
 .PHONY: tile
 build/tile: verification/src/core/tile.cpp emulator/src/core/tile.hpp build/rtl.hpp
-	$(CXX) $(CXXFLAGS) -std=c++17 -Ibuild -Iemulator/src/core $< -o $@
+	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 -Ibuild -Iemulator/src/core $< -o $@
 tile: build/tile
 	./build/tile
 verify: tile
@@ -61,7 +63,7 @@ INCLUDES := -Ibuild -I$(EMU) -Ifirmware/src/core
 DEVICE := $(EMU)/system.cpp $(EMU)/validate.cpp
 DEVICE_DEPS := $(DEVICE) $(wildcard $(EMU)/*.hpp firmware/src/core/*.hpp) build/rtl.hpp
 build/npu-emu: $(EMU)/main.cpp $(DEVICE_DEPS)
-	$(CXX) $(CXXFLAGS) -std=c++17 $(INCLUDES) $< $(DEVICE) -o $@
+	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) $< $(DEVICE) -o $@
 
 .PHONY: soc
 soc: build/npu-emu $(SIM)
@@ -73,7 +75,7 @@ RUNTIME := compiler/src/core/projection.cpp runtime/src/core/inference.cpp
 RUNTIME_DEPS := $(DEVICE_DEPS) $(RUNTIME) $(wildcard compiler/src/core/*.hpp runtime/src/core/*.hpp)
 .PHONY: transformer
 build/transformer: benchmarks/src/core/transformer.cpp $(RUNTIME_DEPS)
-	$(CXX) $(CXXFLAGS) -std=c++17 $(INCLUDES) $< $(RUNTIME) $(DEVICE) -o $@
+	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) $< $(RUNTIME) $(DEVICE) -o $@
 transformer: build/transformer
 	$(PYTHON) -m unittest verification.test_transformer -v
 verify: transformer
@@ -83,14 +85,14 @@ INCLUDES += -Iopen-link/src/core -Iopen-switch/src/core
 FABRIC := open-switch/src/core/network.cpp
 .PHONY: network
 build/network: verification/src/core/network.cpp $(RUNTIME_DEPS) $(FABRIC) open-link/src/core/channel.hpp open-switch/src/core/network.hpp
-	$(CXX) $(CXXFLAGS) -std=c++17 $(INCLUDES) $< $(FABRIC) $(RUNTIME) $(DEVICE) -o $@
+	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) $< $(FABRIC) $(RUNTIME) $(DEVICE) -o $@
 network: build/network
 	./build/network
 verify: network
 
 .PHONY: miira
 build/miira-xs: miira/src/core/fixture.cpp miira/src/core/lattice.hpp $(RUNTIME_DEPS)
-	$(CXX) $(CXXFLAGS) -std=c++17 $(INCLUDES) $< $(RUNTIME) $(DEVICE) -o $@
+	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) $< $(RUNTIME) $(DEVICE) -o $@
 miira: build/miira-xs
 	$(PYTHON) -m unittest verification.test_miira -v
 verify: miira
@@ -98,8 +100,36 @@ verify: miira
 .PHONY: budget
 build/budget: asic/src/core/main.cpp asic/src/core/budget.hpp
 	mkdir -p build
-	$(CXX) $(CXXFLAGS) -std=c++17 $< -o $@
+	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $< -o $@
 budget: build/budget
 	./build/budget
 	$(PYTHON) -m unittest verification.test_budget -v
 verify: budget
+
+.PHONY: fpga
+build/board: fpga/src/core/selftest.cpp build/rtl.hpp
+	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 -Ibuild $< -o $@
+fpga: build/board
+	./build/board
+verify: fpga
+
+ui: build/Open-NPU.app/Contents/MacOS/npu
+build/Open-NPU.app/Contents/MacOS/npu: build/npu workbench/Info.plist build/OpenNPU.icns
+	mkdir -p $(@D)
+	cp workbench/Info.plist build/Open-NPU.app/Contents/
+	mkdir -p build/Open-NPU.app/Contents/Resources
+	cp build/OpenNPU.icns build/Open-NPU.app/Contents/Resources/
+	cp build/npu $@
+	codesign --force --sign - build/Open-NPU.app
+
+build/OpenNPU.icns: brand/AppIcon.svg workbench/Icon.swift
+	mkdir -p build
+	swift -module-cache-path build/swift-cache workbench/Icon.swift
+	iconutil --convert icns build/OpenNPU.iconset -o $@
+
+.PHONY: models
+build/models: verification/src/core/models.cpp $(RUNTIME_DEPS)
+	$(CXX) $(CXXFLAGS) -std=c++17 $(INCLUDES) $< $(RUNTIME) $(DEVICE) -o $@
+models: build/models miira
+	$(PYTHON) -m unittest verification.test_models -v
+verify: models
