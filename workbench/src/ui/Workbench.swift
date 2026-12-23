@@ -24,6 +24,7 @@ struct Workbench: App {
 }
 
 struct Console: View {
+    @State private var precision = "All"
     @State private var files: [String] = []
     @State private var selected: String? = "verify"
     @State private var running: String?
@@ -56,6 +57,11 @@ struct Console: View {
                     if action.id == "compile" {
                         SourcePicker(files: $files).disabled(running != nil)
                     }
+                    if action.id == "products" {
+                        Picker("Precision", selection: $precision) {
+                            ForEach(["All", "1", "1.58", "4", "8", "16", "32"], id: \.self) { Text($0) }
+                        }.pickerStyle(.segmented).disabled(running != nil)
+                    }
                     Text(action.detail).foregroundStyle(.secondary)
                     ScrollView([.vertical, .horizontal]) {
                         Text(logs[action.id] ?? "$ build/npu " + action.id)
@@ -72,7 +78,7 @@ struct Console: View {
         running = command.id
         results[command.id] = nil
         logs[command.id] = "$ build/npu " + command.id + "\n"
-        let inputs = files
+        let inputs = command.id == "products" ? (precision == "All" ? [] : [precision]) : files
         DispatchQueue.global().async {
             let process = command.task(files: inputs)
             let pipe = Pipe()

@@ -77,3 +77,4 @@ build/transformer: benchmarks/src/core/transformer.cpp $(RUNTIME_DEPS)
 transformer: build/transformer
 	$(PYTHON) -m unittest verification.test_transformer -v
 verify: transformer
+include products/Makefile.inc

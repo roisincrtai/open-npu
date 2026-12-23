@@ -13,6 +13,7 @@ struct Command: Identifiable {
                 detail: "Check partial tiles, stalls and integer wraparound."),
         .soc,
         .transformer,
+        .products,
         .demo,
         Command(id: "study", title: "Performance study", symbol: "chart.bar",
                 detail: "Inspect throughput and memory bandwidth ceilings.")
@@ -25,6 +26,9 @@ struct Command: Identifiable {
         process.currentDirectoryURL = Self.root
         process.executableURL = URL(fileURLWithPath: "/usr/bin/make")
         process.arguments = [id]
+        if id == "products", let width = files.first {
+            process.arguments = ["product", "PRECISION=" + width]
+        }
         if id == "compile" && !files.isEmpty {
             process.executableURL = Self.root.appendingPathComponent("build/npu-vlog")
             process.arguments = files
