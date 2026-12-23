@@ -17,7 +17,7 @@ NPU_MODEL=tiny-2G NPU_HBM_GB=2 NPU_CHIPS=4 NPU_PCI=10f0 \
 make artifact-test
 ```
 
-Each `build/artifacts/rtl-v1-*/` directory contains the generated profile and packed Verilog, assembled ROM, translated header, worker binary and probe report. Set `OPENNPU_ARTIFACT` to an absolute, trusted worker path when launching the simulator executable to use an existing matching build. Use the `settings` argument to configure a non-default profile before starting. The compiler emits a periodic RTL issue gate from the ratio of power cap to aggregate active-core demand. This is a timing experiment. The live PCI queue runs one 8 × 8 INT8 datapath per device, with context count recorded as metadata. The extra packed lane is checked at boot. The cluster experiment replicates jobs for the requested cores and contexts.
+Each `build/artifacts/rtl-v1-*/` directory contains the generated profile and packed Verilog, assembled ROM, native chip.o, signal declarations, worker binary and probe report. Set `OPENNPU_ARTIFACT` to an absolute, trusted worker path when launching the simulator executable to use an existing matching build. Use the `settings` argument to configure a non-default profile before starting. The compiler emits a periodic RTL issue gate from the ratio of power cap to aggregate active-core demand. This is a timing experiment. The live PCI queue runs one 8 × 8 INT8 datapath per device, with context count recorded as metadata. The extra packed lane is checked at boot. The cluster experiment replicates jobs for the requested cores and contexts.
 
 ## Cluster CLI
 

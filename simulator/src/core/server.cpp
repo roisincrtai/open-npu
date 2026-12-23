@@ -9,22 +9,22 @@
 #include <fcntl.h>
 
 #ifdef OPENNPU_PROFILE
-#include "rtl.hpp"
+#include "chip.h"
 static void check_profile(const cluster::Config& cfg) {
-    chip_profile p{};
-    p.eval();
+    rtl_chip_profile p{};
+    rtl_chip_profile_eval(&p);
     unsigned bits=cfg.precision=="1.58"?0:cluster::number("NPU_PRECISION","8",32);
     if(p.cores!=cfg.cores || p.contexts!=cfg.threads || p.packed_bits!=bits ||
        p.hbm_gb!=cfg.gb || p.pci!=cfg.pci || p.chips!=cfg.chips || p.mhz!=cfg.mhz ||
        p.cap!=cfg.cap || p.active!=cfg.active)
         throw std::invalid_argument("compiled profile does not match simulator settings");
-    product lane{};
+    rtl_product lane{};
     lane.clear=1;
-    lane.eval(); lane.edge();
+    rtl_product_eval(&lane); rtl_product_edge(&lane);
     lane.clear=0;
     lane.enable=1;
     lane.a=lane.b=bits==0?242:bits==1?~0u:bits==32?1:~0u/((1u<<bits)-1);
-    lane.eval(); lane.edge();
+    rtl_product_eval(&lane); rtl_product_edge(&lane);
     if(lane.acc!=(bits?32/bits:5)) throw std::runtime_error("packed lane check failed");
 }
 #endif

@@ -2,12 +2,12 @@ LIBTORCH ?= $(abspath build/libtorch)
 TORCH_SRC := $(TORCH_DIR)/src/core
 TORCH_FLAGS := -O1 -std=c++17 -isystem $(LIBTORCH)/include -isystem $(LIBTORCH)/include/torch/csrc/api/include -I$(TORCH_SRC)
 TORCH_LIBS := -L$(LIBTORCH)/lib -Wl,-rpath,$(LIBTORCH)/lib -ltorch -ltorch_cpu -lc10 $(RTL_SEARCH)
-build/backend.o: $(TORCH_SRC)/backend.cpp $(TORCH_SRC)/backend.hpp
+build/backend.o: $(TORCH_SRC)/backend.cpp $(wildcard $(TORCH_SRC)/*.hpp)
 	mkdir -p build
 	$(CXX) $(TORCH_FLAGS) -fPIC -c $< -o $@
 build/generate-llm: $(TORCH_SRC)/generate.cpp build/backend.o build/libopennpu.so
 	$(CXX) $(TORCH_FLAGS) $^ $(TORCH_LIBS) -o $@
-build/torch-test: $(TORCH_DIR)/tests/test.cpp build/backend.o build/libopennpu.so
+build/torch-test: tests/pytorch/backend.cpp build/backend.o build/libopennpu.so
 	$(CXX) $(TORCH_FLAGS) $^ $(TORCH_LIBS) -o $@
 torch: build/backend.o build/libopennpu.so
 build/npu-model: pytorch/backend/opennpu/src/core/run.cpp build/backend.o build/libopennpu.so

@@ -2,7 +2,7 @@ PRECISION ?= 8
 FORMATS := 1 1.58 4 8 16 32
 OUT := build/products/$(PRECISION)
 .PHONY: product products floats
-build/generate: products/src/core/generate.cpp
+build/generate: products/src/core/generate.cpp $(wildcard rtl/v0.6/packed/*.sv)
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $< -o $@
 $(OUT)/product.sv: build/generate

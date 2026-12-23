@@ -45,7 +45,7 @@ The host command `make guest-test` repeats the check with console output after s
 
 ## Native LibTorch for ARM64
 
-The following example extracts headers and shared libraries only. Run in /root/opennpu-client. The device-only executable has no simulator dependency. The training and inference procedure is in [testing/linux](../../../../testing/linux/README.md).
+The following example extracts headers and shared libraries only. Run in /root/opennpu-client. The device-only executable has no simulator dependency. The training and inference procedure is in [tests/pytorch](../../../../tests/pytorch/README.md).
 
 ```sh
 mkdir -p build

@@ -1,6 +1,6 @@
-// Port-level driver only. npu_soc is generated from SystemVerilog by npu-vlog.
+// Port-level driver only. The compiler supplies the chip object and ABI.
 #include "system.hpp"
-#include "rtl.hpp"
+#include "chip.h"
 #include "hbm.hpp"
 
 namespace npu {
@@ -13,47 +13,44 @@ template<class Memory>
 void Device::clock(const Queue& q,Memory& host,unsigned stall_period,std::ostream* trace) {
     validate(q,host.size());
     if (stall_period==1) throw std::invalid_argument("permanent stall");
-    npu_soc dut{};
-#ifdef OPENNPU_PROFILE
-    chip_profile profile{};
-#endif
-    dut.count=q.size();
+    rtl_chip dut{};
     dut.reset=1;
-    dut.eval();
-    dut.edge();
+    rtl_chip_eval(&dut);
+    rtl_chip_edge(&dut);
     dut.reset=0;
-    cycles=steps=transferred=stalls=0;
+    dut.cmd_valid=1;
+    for(size_t i=0;i<q.size();++i) {
+        const auto& [op,dst,a,b,m,n,k,shift]=q[i];
+        dut.cmd_op=op; dut.cmd_dst=dst; dut.cmd_a=a; dut.cmd_b=b;
+        dut.cmd_m=m; dut.cmd_n=n; dut.cmd_k=k; dut.cmd_shift=shift;
+        dut.cmd_last=i+1==q.size();
+        rtl_chip_eval(&dut);
+        if (!dut.cmd_ready) throw std::runtime_error("command port unavailable");
+        rtl_chip_edge(&dut);
+    }
+    dut.cmd_valid=dut.cmd_last=0;
     if (trace) *trace << "cycle,pc,command,state,ready,done\n";
-    uint32_t presented=UINT32_MAX;
-    for (;;) {
-        dut.ready=!stall_period || cycles%stall_period!=0;
-#ifdef OPENNPU_PROFILE
-        profile.tick=cycles;
-        profile.eval();
-        dut.ready=dut.ready && profile.ready;
-#endif
-        dut.eval();
-        if (dut.finished) return;
-        if (dut.trap) throw std::runtime_error("firmware trap");
-        if (dut.index!=presented) {
-            presented=dut.index;
-            const auto& [op,dst,a,b,m,n,k,shift]=q.at(presented);
-            dut.op=op; dut.dst=dst; dut.a=a; dut.b=b;
-            dut.m=m; dut.n=n; dut.k=k; dut.scale=shift;
-            dut.eval();
+    for (unsigned watchdog=0;watchdog<=1000000000;++watchdog) {
+        dut.host_ready=!stall_period || dut.tick%stall_period!=0;
+        rtl_chip_eval(&dut);
+        if (dut.fault) throw std::runtime_error("rejected descriptor");
+        if (dut.finished) {
+            cycles=dut.tick;
+            steps=dut.mac_steps;
+            stalls=dut.stall_cycles;
+            transferred=dut.dma_bytes;
+            return;
         }
+        if (dut.trap) throw std::runtime_error("firmware trap");
         if (dut.read_host) {
             dut.host_byte=host.at(dut.host_addr);
-            dut.eval();
+            rtl_chip_eval(&dut);
         }
         if (dut.store_host) host.at(dut.host_addr)=dut.byte_out;
-        transferred+=dut.read_host+dut.store_host;
-        steps+=dut.mac_step;
-        stalls+=dut.busy && !dut.ready;
-        if (++cycles>1000000000) throw std::runtime_error("RTL watchdog expired");
-        if (trace) *trace << cycles << ',' << dut.pc << ',' << dut.index << ','
+        if (trace) *trace << dut.tick+1 << ',' << dut.pc << ',' << dut.index << ','
                           << dut.state << ',' << dut.ready << ',' << dut.done << '\n';
-        dut.edge();
+        rtl_chip_edge(&dut);
     }
+    throw std::runtime_error("RTL watchdog expired");
 }
 }

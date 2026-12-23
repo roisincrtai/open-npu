@@ -9,7 +9,7 @@ void Module::instantiate(const string& type,const string& id,string ports_text) 
     const auto& child=library.at(type);
     static const std::regex binding(R"(\s*\.(\w+)\((\w+)\)\s*(,|$))");
     std::set<string> connected;
-    std::vector<string> outputs;
+    std::vector<string> outputs,copies;
     while (!ports_text.empty()) {
         std::smatch m;
         if (!regex_search(ports_text,m,binding,std::regex_constants::match_continuous))
@@ -22,16 +22,22 @@ void Module::instantiate(const string& type,const string& id,string ports_text) 
             throw std::invalid_argument("port width mismatch "+id+"."+port);
         if (p.kind=="input wire") {
             read_net(net);
-            comb.push_back(id+"."+port+" = "+net+";");
+            comb.push_back(netref(id)+"."+port+" = "+netref(net)+";");
         }
-        else outputs.push_back(net+" = "+id+"."+port+";");
+        else {
+            outputs.push_back(net);
+            copies.push_back(netref(net)+" = "+netref(id)+"."+port+";");
+        }
         ports_text=m.suffix();
     }
     if (child.size()!=connected.size()) throw std::invalid_argument("missing connection "+id);
     instances[id]=type;
-    comb.push_back(id+".eval();");
-    for (const auto& stmt:outputs) driven.insert(stmt.substr(0,stmt.find(' ')));
-    comb.insert(comb.end(),outputs.begin(),outputs.end());
-    commit.push_back(id+".edge();");
+    auto call=[&](string action) {
+        return native ? "rtl_"+type+"_"+action+"(&"+netref(id)+");" : id+"."+action+"();";
+    };
+    comb.push_back(call("eval"));
+    for (const auto& net:outputs) driven.insert(net);
+    comb.insert(comb.end(),copies.begin(),copies.end());
+    commit.push_back(call("edge"));
 }
 }

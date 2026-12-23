@@ -9,6 +9,7 @@ string Module::expression(string text) {
     static const std::regex token(R"(\s*([0-9]+'[hdb][0-9a-fA-F]+|[0-9]+|[A-Za-z_]\w*|<<|>>|==|!=|<=|>=|&&|\|\||[()!~+*/%&|^?:<>\[\]-]))");
     static const std::regex select(R"(\[([0-9]+)(?::([0-9]+))?\])");
     string out;
+    std::vector<unsigned> depths;
     while (!text.empty()) {
         std::smatch m;
         if (!regex_search(text, m, token, std::regex_constants::match_continuous))
@@ -30,19 +31,28 @@ string Module::expression(string text) {
             const auto& net = nets.at(t);
             if (net.depth) {
                 if (text.empty() || text[0]!='[') throw std::invalid_argument("array index required");
-                t += ".at";
+                if(native) {
+                    depths.push_back(net.depth);
+                    t=netref(t)+"[rtl_index(";
+                    text.erase(0,1);
+                } else t += ".at";
             } else if (!text.empty() && text[0]=='[') {
                 if (!regex_search(text, m, select, std::regex_constants::match_continuous))
                     throw std::invalid_argument("constant bit range required");
                 unsigned hi = std::stoul(m[1]), lo = m[2].matched ? std::stoul(m[2]) : hi;
                 if (hi >= net.width || lo > hi) throw std::invalid_argument("out of range select");
-                t = "((" + t + " >> " + std::to_string(lo) + ") & " + mask(hi-lo+1) + ")";
+                t = "((" + netref(t) + " >> " + std::to_string(lo) + ") & " + mask(hi-lo+1) + ")";
                 text = m.suffix();
-            }
+            } else t=netref(t);
         } else if (t=="[") t="(";
-        else if (t=="]") t=")";
+        else if (t=="]" && native) {
+            if(depths.empty()) throw std::invalid_argument("unexpected ]");
+            t=","+std::to_string(depths.back())+")]";
+            depths.pop_back();
+        } else if (t=="]") t=")";
         out += " " + t;
     }
+    if (!depths.empty()) throw std::invalid_argument("missing ]");
     return out;
 }
 }

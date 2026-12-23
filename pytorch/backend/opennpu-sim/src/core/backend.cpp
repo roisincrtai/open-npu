@@ -1,4 +1,5 @@
-#include "backend.hpp"
+#include "gradient.hpp"
+#include "operators.hpp"
 #include <torch/library.h>
 #include <torch/csrc/jit/passes/subgraph_rewrite.h>
 #include <system_error>
@@ -35,9 +36,10 @@ Tensor matmul(Tensor a,Tensor b,Target mode) {
     if(mode==Target::host || a.dim()<2 || b.dim()<2 || !a.numel() || !b.numel() ||
        !a.device().is_cpu() || !b.device().is_cpu() || a.scalar_type()!=b.scalar_type() ||
        !(a.scalar_type()==at::kFloat || a.scalar_type()==at::kHalf || a.scalar_type()==at::kBFloat16) ||
-       (at::GradMode::is_enabled() && (a.requires_grad()||b.requires_grad())) ||
        !a.isfinite().all().item<bool>() || !b.isfinite().all().item<bool>())
         return at::matmul(a,b);
+    if(at::GradMode::is_enabled() && (a.requires_grad()||b.requires_grad()))
+        return MatrixProduct::apply(a,b,mode);
     auto dtype=a.scalar_type();
     a=a.to(at::kFloat);
     b=b.to(at::kFloat);
@@ -70,7 +72,20 @@ template<Target T> Tensor linear(const Tensor& a,const Tensor& w,const std::opti
     auto result=matmul(a,w.t(),T);
     return bias ? result+*bias : result;
 }
+template<Target T> Tensor convolution(const Tensor& x,const Tensor& w,const std::optional<Tensor>& bias,
+                                      at::IntArrayRef stride,at::IntArrayRef pad,at::IntArrayRef dilation,int64_t groups) {
+    return opennpu::conv2d(x,w,bias,stride,pad,dilation,groups,T);
+}
+template<Target T> Tensor addmm(const Tensor& bias,const Tensor& a,const Tensor& b,
+                                 const at::Scalar& beta,const at::Scalar& alpha) {
+    auto output=opennpu::matmul(a,b,T)*alpha;
+    return beta.equal(0)?output:output+bias*beta;
+}
 TORCH_LIBRARY(opennpu,m) {
+    m.def("sim_conv2d", &convolution<Target::simulator>);
+    m.def("chip_conv2d", &convolution<Target::device>);
+    m.def("sim_addmm", &addmm<Target::simulator>);
+    m.def("chip_addmm", &addmm<Target::device>);
     m.def("sim_mm", &mm<Target::simulator>);
     m.def("chip_mm", &mm<Target::device>);
     m.def("sim_linear", &linear<Target::simulator>);
@@ -80,13 +95,15 @@ torch::jit::Module compile(const torch::jit::Module& model,Target mode) {
     auto result=model.clone();
     if(mode==Target::host) return result;
     torch::jit::SubgraphRewriter pass;
-    for(std::string op:{"linear","matmul","mm","bmm"}) {
+    for(std::string op:{"linear","matmul","mm","bmm","addmm","conv2d"}) {
         std::string args=op=="linear" ? "(%a, %b, %bias)" : "(%a, %b)";
+        if(op=="conv2d") args="(%a, %b, %bias, %stride, %pad, %dilation, %groups)";
+        if(op=="addmm") args="(%bias, %a, %b, %beta, %alpha)";
         auto pattern=[&](std::string fn) {
             return "graph"+args+":\n  %r = "+fn+args+"\n  return (%r)";
         };
         pass.RegisterRewritePattern(pattern("aten::"+op),pattern(std::string("opennpu::")+
-            (mode==Target::device?"chip_":"sim_")+(op=="linear"?"linear":"mm")));
+            (mode==Target::device?"chip_":"sim_")+(op=="matmul"||op=="bmm"?"mm":op)));
     }
     for(auto sub:result.modules()) for(auto method:sub.get_methods()) {
         auto graph=method.graph();

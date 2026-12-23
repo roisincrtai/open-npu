@@ -4,7 +4,7 @@
 #include <sstream>
 
 namespace hdl {
-Module::Module(const string& path) {
+Module::Module(const string& path, bool object):native(object) {
     name = path.substr(path.find_last_of('/')+1);
     name = name.substr(0,name.find_last_of('.'));
     std::ifstream in(path);
@@ -32,7 +32,7 @@ void Module::assign(const string& target, const string& value) {
     const auto& net = nets.at(target);
     if (net.kind != "wire" && net.kind != "output wire")
         throw std::invalid_argument("invalid wire " + target);
-    comb.push_back(target + " = (" + expression(value) + ") & " + mask(net.width) + ";");
+    comb.push_back(netref(target) + " = (" + expression(value) + ") & " + mask(net.width) + ";");
     driven.insert(target);
 }
 
@@ -76,11 +76,12 @@ void Module::parse(string line) {
             throw std::invalid_argument("invalid clock target " + id);
         auto flag = "en"+suffix;
         sample.push_back("bool "+flag+" = "+expression(m[1])+";");
-        sample.push_back("auto d"+suffix+" = "+flag+" ? ("+expression(m[4])+") & "+mask(net.width)+" : 0u;");
+        string word=native?"uint64_t ":"auto ";
+        sample.push_back(word+"d"+suffix+" = "+flag+" ? ("+expression(m[4])+") & "+mask(net.width)+" : 0u;");
         if (net.depth) {
-            sample.push_back("auto a"+suffix+" = "+flag+" ? ("+expression(m[3])+") : 0u;");
-            id += ".at(a"+suffix+")";
-        }
+            sample.push_back(word+"a"+suffix+" = "+flag+" ? ("+expression(m[3])+") : 0u;");
+            id = native ? netref(id)+"[rtl_index(a"+suffix+","+std::to_string(net.depth)+")]" : id+".at(a"+suffix+")";
+        } else id=netref(id);
         commit.push_back("if ("+flag+") "+id+" = d"+suffix+";");
         return;
     }
@@ -88,6 +89,7 @@ void Module::parse(string line) {
 }
 
 string Module::emit() const {
+    if(native) return emit_native();
     std::ostringstream out;
     out << "#include <array>\n#include <cstdint>\n#include <stdexcept>\nstruct " << name << " {\n";
     for (const auto& [id,net] : nets) {

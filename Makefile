@@ -36,9 +36,12 @@ build/npu-as: firmware/src/core/assemble.cpp
 build/monitor.sv: firmware/src/core/monitor.S build/npu-as
 	build/npu-as < $< > $@.tmp
 	mv $@.tmp $@
-RTL := build/monitor.sv $(sort $(wildcard rtl/v*/*.sv))
+build/profile.sv: build/npu-profile
+	env -i build/npu-profile > $@.tmp
+	mv $@.tmp $@
+RTL := build/monitor.sv build/profile.sv $(sort $(wildcard rtl/v*/*.sv))
 .PHONY: compile cpu verify
-compile: build/rtl.hpp
+compile: build/chip.o build/rtl.hpp
 build/npu-vlog: $(wildcard verilog/src/core/*.cpp verilog/src/core/*.hpp)
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 verilog/src/core/*.cpp -o $@
@@ -47,6 +50,12 @@ build/rtl.hpp: build/npu-vlog $(RTL)
 	mkdir -p build
 	./build/npu-vlog $(RTL) > $@.tmp
 	mv $@.tmp $@
+
+build/chip.h: build/npu-vlog $(RTL)
+	build/npu-vlog --native $(RTL) > $@.tmp
+	mv $@.tmp $@
+build/chip.o build/mutation/chip.o build/latency/chip.o: %.o: %.h
+	$(CC) -std=c11 -O3 -fPIC -DRTL_IMPLEMENTATION -x c -c $< -o $@
 
 build/cpu: verification/src/core/cpu.cpp build/rtl.hpp
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 -Ibuild $< -o $@
@@ -77,8 +86,8 @@ else
 RTL_INSTALL := -Wl,-soname,libopennpu-rtl.so
 RTL_SEARCH := -Wl,-rpath,'$$ORIGIN'
 endif
-$(DEVICE): simulator/src/core/hbm.hpp $(RTL_CORE) $(EMU)/system.hpp driver/linux/include/queue.hpp build/rtl.hpp
-	$(CXX) $(CXXFLAGS) -std=c++17 -fPIC -shared $(INCLUDES) $(RTL_INSTALL) $(RTL_CORE) -o $@
+$(DEVICE): simulator/src/core/hbm.hpp $(RTL_CORE) $(EMU)/system.hpp driver/linux/include/queue.hpp build/chip.o
+	$(CXX) $(CXXFLAGS) -std=c++17 -fPIC -shared $(INCLUDES) $(RTL_INSTALL) $(RTL_CORE) build/chip.o -o $@
 DEVICE_DEPS := $(DEVICE) $(wildcard $(EMU)/*.hpp firmware/src/core/*.hpp) build/rtl.hpp
 build/npu-emu: $(EMU)/main.cpp $(DEVICE_DEPS)
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) $< $(DEVICE) $(RTL_SEARCH) -o $@

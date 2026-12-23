@@ -13,7 +13,7 @@ static Range span(U base,U count,U width=1,U limit=131072) {
 }
 
 void validate(const Queue& queue,size_t host_size) {
-    if (queue.empty() || queue.size()>UINT32_MAX || host_size>UINT32_MAX)
+    if (queue.empty() || queue.size()>256 || host_size>UINT32_MAX)
         throw std::invalid_argument("invalid submission size");
     for (auto [op,d,a,b,m,n,k,s]:queue) {
         if (op==1 || op==2) {

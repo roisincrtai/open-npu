@@ -12,6 +12,9 @@ struct Net {
 };
 
 class Module {
+    bool native;
+    string netref(const string& id) const {return native ? "s->"+id : id;}
+    string emit_native() const;
     std::map<string, Net> nets;
     std::vector<string> comb, sample, commit;
     string name,port_prefix;
@@ -31,7 +34,7 @@ class Module {
     void parse(string line);
     void assign(const string& target, const string& value);
 public:
-    explicit Module(const string& path);
+    explicit Module(const string& path, bool native=false);
     string emit() const;
 };
 inline string mask(unsigned width) {

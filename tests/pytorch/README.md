@@ -4,9 +4,10 @@ Follow the [visible VM and device-only C++ setup](../../simulator/src/Scriptable
 
 ```sh
 export LIBTORCH=$PWD/build/torch
-bash testing/linux/data.sh
-bash testing/linux/run.sh
-bash testing/linux/show-results.sh
+make -f driver/linux/guest.mk install-stats
+bash tests/pytorch/data.sh
+bash tests/pytorch/run.sh
+bash tests/pytorch/show-results.sh
 ```
 
 The download script checks the [CIFAR-10 binary archive](https://www.cs.toronto.edu/~kriz/cifar.html) against the publisher's checksum and verifies model SHA-256 digests from pinned [GPT-2](https://huggingface.co/openai-community/gpt2/tree/607a30d783dfa663caf39e06633721c8d4cfcd7e) and [SmolLM](https://huggingface.co/HuggingFaceTB/SmolLM-135M/tree/1d461723eec654e65efdc40cf49301c89c0c92f4) revisions. It extracts safetensors metadata with jq. No model or dataset is redistributed.
@@ -19,8 +20,8 @@ The program prints cumulative training loss and top-1 accuracy every 100 batches
 
 ## Language models
 
-Each adapter streams all layers of one pinned checkpoint. The two-token prompt is “Hello world”. The program calculates a single next-token distribution. Linux computes normalization, activations, masks, positional operations, softmax and sampling. All projection, attention and vocabulary matrix products go through PCI on the accelerated path. The second pass is compared with the same model in CPU FP32. The pass criterion requires finite logits, the expected product count, nonzero cycles and cosine similarity above 0.90. Greedy token identity is reported separately. This check is not an accuracy benchmark.
+Each matrix operation uses four PCI slots. Projections split output columns and attention splits heads. Linux concatenates each result in order. Aggregate cycles sum every slot, while critical cycles sum the longest slot at each barrier. Each adapter streams all layers of one pinned checkpoint. The two-token prompt is “Hello world”. The program calculates a single next-token distribution. Linux computes normalization, activations, masks, positional operations, softmax and sampling. All projection, attention and vocabulary matrix products go through PCI on the accelerated path. The second pass is compared with the same model in CPU FP32. The pass criterion requires finite logits, the expected product count, nonzero cycles and cosine similarity above 0.90. Greedy token identity is reported separately. This check is not an accuracy benchmark.
 
 GPT-2 uses 12 layers, learned positions and GELU. SmolLM-135M uses 30 layers, rotary embeddings, grouped-query attention and gated SiLU. The adapters support these specific weight layouts. The separate TinyStories test generates three tokens.
 
-Use the saved Linux output with `bash testing/linux/show-results.sh`. The console captures in the repository show the hardware query, training run and inference logs. They come from an ARM64 Ubuntu guest with 4 GiB RAM.
+Use the saved Linux output with `bash tests/pytorch/show-results.sh`. The console captures in the repository show the hardware query, training run and inference logs. They come from an ARM64 Ubuntu guest with 4 GiB RAM.

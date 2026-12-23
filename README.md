@@ -5,9 +5,9 @@
 
 We launched this project to challenge the rise of an **AI oligarchy** dominated by NVIDIA and Anthropic. Our mission is to democratize AI computing by developing an open-source NPU/GPU, with the initial goal of rivaling NVIDIA’s H200 GPU, Huawei’s Ascend NPUs, and Google’s TPUs.
 
-**OpenNPU v3.0 runs compiled RTL and firmware behind a Linux PCI driver.** A RISC-V controller feeds an 8 × 8 INT8 tile and a 128 KiB scratchpad. The standalone macOS simulator serves the Scriptable MacVM hardware plugin over local sockets. Only PCI functions are exposed to Linux. FPGA mapping, board verification, ASIC physical design and measured hardware comparisons remain pending.
+**OpenNPU is a RISC-V–controlled neural processor designed in SystemVerilog.** The [chip RTL](rtl/v3.0/chip.sv) connects a 256-entry command store to an [8 × 8 INT8 array, vector datapath and 128 KiB scratchpad](rtl/v1.0/npu_soc.sv). The [hardware source map](rtl/README.md) covers the processor, arithmetic units and interconnect. FPGA and ASIC verification remain pending.
 
-The [non-commercial licenses](LICENSE.md) currently make this a source-available project. The mission describes our ambition. The commercial-use restriction falls outside the [Open Source Definition](https://opensource.org/osd).
+The [non-commercial licenses](LICENSE.md) make this release source-available.
 
 ## Build and verify
 
@@ -17,10 +17,10 @@ Use Make, C++17, Git and POSIX shell utilities. GitHub SSH access to the pinned 
 git clone git@github.com:roisincrtai/open-npu.git
 cd open-npu
 make submodules
+make firmware compile
 make -j4 test
 ```
 
-All Git dependencies live under `submodules/`. Setup checks out the pinned Miira, Scriptable-MacVM, tiny-lua and preprint template revisions and disables pushes to each local origin. Run it in every clone. Only fetch from upstream. This local guard cannot change GitHub account permissions. Lua is optional and unused by the simulation.
 
 ## Run a trained language model
 
@@ -36,13 +36,15 @@ The setup target downloads standalone LibTorch for Apple silicon. On Linux set `
 
 ## Linux end-to-end results
 
-The [guest setup](simulator/src/Scriptable-MacVM/endpoint/README.md) uses one logged-in Ubuntu ARM64 VM. The [Linux test instructions](testing/linux/README.md) reproduce the training and inference runs. The following captures show the actual Scriptable MacVM console.
+The [guest setup](simulator/src/Scriptable-MacVM/endpoint/README.md) uses one logged-in Ubuntu ARM64 VM. The [Linux test instructions](tests/pytorch/README.md) reproduce the training and inference runs. The following captures show the actual Scriptable MacVM console.
 
 ### Four PCI accelerators
 
 Linux enumerated four tiny-2G devices with 8 GB total simulated HBM. Each completed a matrix job after an intentionally rejected command. The device ID comes from the [experimental lab range](https://www.qemu.org/docs/master/specs/pci-ids.html). Production hardware needs an assigned ID.
 
-![Linux hardware and four OpenNPU PCI devices](docs/screenshots/linux-pci.png)
+![Linux lspci and opennpu-stats listing all four accelerators](docs/screenshots/linux-lspci.png)
+
+[PCI command and recovery checks on all four devices](docs/screenshots/linux-pci.png)
 
 On Linux, use `sudo opennpu-stats` for the [driver inventory](driver/linux/README.md) or `sudo opennpu-stats --watch` for live counts. Install with `sudo make -f driver/linux/guest.mk install-stats`.
 
@@ -56,14 +58,16 @@ The [first run](docs/screenshots/linux-training.png) and the repeated run above 
 
 ### GPT-2 and SmolLM inference
 
-Both pretrained decoders ran a full forward pass from “Hello world”. The acceptance criterion was finite logits, the expected product count, nonzero cycles and cosine similarity greater than 0.90. SmolLM passed that check but its greedy token differed from FP32.
+Each model split its linear projections by output column and attention by head across **four PCI devices**. For the prompt “Hello world”, GPT-2 predicted the same comma as FP32. SmolLM chose a different token. Both produced finite logits with cosine similarity above 0.90.
 
-| Model | PCI slot | Matrix products | RTL cycles | Logit cosine | INT8 / FP32 token IDs |
+| Model | Logical products | PCI jobs | Aggregate RTL cycles | Logit cosine | INT8 / FP32 token IDs |
 |---|---:|---:|---:|---:|---|
-| GPT-2 124M | 1 | 337 | 392,751,482 | 0.999895 | 11 / 11 |
-| SmolLM 135M | 2 | 751 | 429,820,032 | 0.951718 | 17 / 1715 |
+| GPT-2 124M | 337 | 3,000 | 392,990,592 | 0.999895 | 11 / 11 |
+| SmolLM 135M | 751 | 5,148 | 430,450,752 | 0.951718 | 17 / 1715 |
 
-![Linux inference logs for the two pinned checkpoints](docs/screenshots/linux-inference.png)
+![GPT-2 on four NPUs with 750 jobs per device](docs/screenshots/linux-gpt2.png)
+
+![SmolLM on four NPUs with per-slot jobs and cycles](docs/screenshots/linux-smollm.png)
 
 ## Simulator
 
@@ -78,8 +82,8 @@ On macOS run `make simulator-ui` and `open build/Open-NPU.app`. [Chip specificat
 | Workload | 7 nm at 0.8 GHz | 4 nm at 1.2 GHz |
 |---|---:|---:|
 | Four-device SGD, busiest slot | 20.87 ms | 13.91 ms |
-| GPT-2, one next-token prediction | 490.94 ms | 327.29 ms |
-| SmolLM, one next-token prediction | 537.28 ms | 358.18 ms |
+| GPT-2, single device | 490.94 ms | 327.29 ms |
+| SmolLM, single device | 537.28 ms | 358.18 ms |
 
 ## Separate tools and CLI
 
@@ -108,7 +112,7 @@ build/npu fpga
 | Make target | What it checks |
 |---|---|
 | `firmware` | Assemble the RV32 monitor into the instruction ROM |
-| `compile` | [Verilog compiler](verilog/README.md) translates the supported RTL subset into C++ |
+| `compile` | [Verilog compiler](verilog/README.md) builds a native chip object and verification headers |
 | `cpu`, `tile` | RV32 arithmetic, stalls, traps, 65,536 signed byte products and 64 tile shapes |
 | `demo`, `soc` | [Verification reference](verification/reference/cpp/main.cpp) and [clocked emulator](emulator/README.md) compare output bytes under backpressure |
 | `transformer` | Six quantized projections with host attention, residuals and ReLU |

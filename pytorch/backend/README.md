@@ -10,7 +10,7 @@ auto result = compiled.forward(inputs);
 
 [opennpu-sim](opennpu-sim/src/core/backend.cpp) clocks the same libopennpu-rtl library as the emulator. [opennpu](opennpu/src/core/run.cpp) selects the [device transport](../../driver/linux/src/core/submit.hpp). Select a Linux device with `OPENNPU_DEVICE=3`. An inaccessible chip reports an error. No automatic simulator fallback occurs.
 
-The compiler clones the module and replaces matching linear, matmul, mm and bmm nodes. Inputs are finite dense CPU FP32, FP16 or BF16 matrices. The C++ backend dynamically quantizes left rows and right columns to signed INT8. Each command submission contains LOAD, GEMM and STORE. It splits M, N and K at 64, 128 and 480, adds partial results modulo 2³² and rescales on the CPU. Bias, unsupported nodes, softmax, normalization, gradients and sampling stay in LibTorch. Graphs with no matching operations cannot pass the inference runner. Arbitrary checkpoints, custom tokenizers and model-specific signatures require adapters.
+The compiler clones the module and replaces matching linear, matmul, mm, bmm, addmm and conv2d nodes. Inputs are finite dense CPU FP32, FP16 or BF16 matrices. The C++ backend dynamically quantizes left rows and right columns to signed INT8. Each command submission contains LOAD, GEMM and STORE. It splits M, N and K at 64, 128 and 480, adds partial results modulo 2³² and rescales on the CPU. Bias, unsupported nodes, softmax, normalization, patch extraction and sampling stay in LibTorch. The custom autograd rule submits matrix gradients to the selected backend using a straight-through estimate. Graphs with no matching operations cannot pass the inference runner. Arbitrary checkpoints, custom tokenizers and model-specific signatures require adapters.
 
 ## Run a trusted model
 
@@ -22,7 +22,7 @@ OPENNPU_DEVICE=0 build/npu-model model.pt opennpu 3 '7454 2402 257 640'
 
 The runner accepts one INT64 [1,time] token input and floating logits [1,time,vocabulary], directly or first in a tuple. Each step reports the next token ID, cycles, products and submissions. The backend is a library with standalone CLI clients. Only load trusted archives.
 
-For a driver-only Linux build, use `make -f driver/linux/guest.mk build/npu-model-chip build/chip-llm`. The client links libopennpu-chip.so. A simulator request to that library fails. The C++ API `opennpu_select_device(index)` selects a PCI slot on the calling thread, and −1 restores environment selection. See [training and inference](../../testing/linux/README.md) for synchronous multi-device SGD and two complete pretrained decoders.
+For a driver-only Linux build, use `make -f driver/linux/guest.mk build/npu-model-chip build/chip-llm`. The client links libopennpu-chip.so. A simulator request to that library fails. The C++ API `opennpu_select_device(index)` selects a PCI slot on the calling thread, and −1 restores environment selection. See [training and inference](../../tests/pytorch/README.md) for synchronous multi-device SGD and two complete pretrained decoders.
 
 ## Trained regression
 

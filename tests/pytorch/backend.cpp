@@ -1,4 +1,4 @@
-#include "backend.hpp"
+#include "operators.hpp"
 #include <ATen/Parallel.h>
 #include <unistd.h>
 #include <iostream>
@@ -42,7 +42,22 @@ int main() try {
     auto prior=stats.products;
     auto input=at::ones({3,5}).requires_grad_(true);
     opennpu::matmul(input,at::ones({5,2}),sim).sum().backward();
-    TORCH_CHECK(input.grad().defined() && stats.products==prior);
+    TORCH_CHECK(input.grad().eq(2).all().item<bool>() && stats.products==prior+2);
+    auto im=at::randn({2,3,6,6}).requires_grad_(true);
+    auto filter=(at::randn({4,3,2,2})*.2).requires_grad_(true);
+    auto conv=opennpu::conv2d(im,filter,{}, {2,2},{0,0},{1,1},1,sim);
+    auto baseline=at::conv2d(im,filter,{}, {2,2},at::IntArrayRef{0,0},{1,1},1);
+    TORCH_CHECK(at::allclose(conv,baseline,.03,.035));
+    conv.sum().backward();
+    auto dw=filter.grad().clone();
+    filter.mutable_grad()=at::Tensor();
+    baseline.sum().backward();
+    TORCH_CHECK(at::allclose(dw,filter.grad(),.04,.10));
+    auto q=at::randn({2,3,4}).requires_grad_(true);
+    auto att=opennpu::attention(q,q,q,sim,true);
+    TORCH_CHECK(at::allclose(att,opennpu::attention(q,q,q,Target::host,true),.05,.05));
+    att.sum().backward();
+    TORCH_CHECK(q.grad().isfinite().all().item<bool>());
     torch::jit::Module fixture("Causal");
     fixture.register_buffer("weight",at::eye(8));
     fixture.define(R"JIT(

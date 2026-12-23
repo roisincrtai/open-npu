@@ -6,6 +6,8 @@
 #include <sstream>
 #include <iostream>
 #include <map>
+#include <array>
+#include <future>
 #include <cmath>
 
 using namespace opennpu;
@@ -52,8 +54,57 @@ public:
         return t.to(at::kFloat);
     }
 };
-static Tensor decode(Weights& w, bool smol,Tensor ids,Target mode) {
-    auto mm=[&](Tensor x,Tensor y){return opennpu::matmul(x,y,mode);};
+// Split independent columns (linear projections) or heads (attention).
+// Each shard keeps the complete reduction axis and its quantization scales.
+class ParallelDecoder {
+    struct Shard {Tensor output; Stats work;};
+    std::array<Stats,4> usage{};
+public:
+    uint64_t cycles=0, critical=0, submissions=0, products=0;
+    Tensor operator()(Tensor x,Tensor y) {
+        const bool heads=y.dim()==3;
+        const int axis=heads?0:1;
+        TORCH_CHECK(x.dim()==y.dim() && (heads || y.dim()==2) && y.size(axis)>=4);
+        std::vector<std::future<Shard>> tasks;
+        for(int slot=0;slot<4;++slot) {
+            int64_t start=y.size(axis)*slot/4, count=y.size(axis)*(slot+1)/4-start;
+            tasks.push_back(std::async(std::launch::async,[=] {
+                c10::InferenceMode guard;
+                TORCH_CHECK(opennpu_select_device(slot)==0);
+                stats={};
+                auto out=opennpu::matmul(heads?x.narrow(0,start,count):x,
+                                         y.narrow(axis,start,count),Target::device);
+                TORCH_CHECK(stats.products==uint64_t(heads?count:1) && stats.submissions && stats.cycles);
+                return Shard{out,stats};
+            }));
+        }
+        uint64_t longest=0;
+        std::vector<Tensor> parts;
+        for(int slot=0;slot<4;++slot) {
+            auto shard=tasks[slot].get();
+            parts.push_back(shard.output);
+            usage[slot].cycles+=shard.work.cycles;
+            usage[slot].submissions+=shard.work.submissions;
+            cycles+=shard.work.cycles;
+            submissions+=shard.work.submissions;
+            longest=std::max(longest,shard.work.cycles);
+        }
+        critical+=longest;
+        products+=heads?y.size(0):1;
+        return at::cat(parts,axis);
+    }
+    void report() const {
+        for(int i=0;i<4;++i)
+            std::cout<<"/dev/opennpu"<<i<<"     submissions="<<usage[i].submissions
+                     <<"     RTL cycles="<<usage[i].cycles<<'\n';
+        std::cout<<"Aggregate cycles="<<cycles<<"   critical cycles="<<critical
+                 <<"   submissions="<<submissions<<"   logical products="<<products<<'\n';
+    }
+};
+static Tensor decode(Weights& w, bool smol, Tensor ids, ParallelDecoder* devices) {
+    auto mm=[&](Tensor x,Tensor y) {
+        return devices ? (*devices)(x,y) : opennpu::matmul(x,y,Target::host);
+    };
     const int64_t n=ids.numel(),heads=smol?9:12,hidden=heads*64;
     auto word=w(smol?"model.embed_tokens.weight":"wte.weight");
     auto x=word.index_select(0,ids);
@@ -93,8 +144,8 @@ static Tensor decode(Weights& w, bool smol,Tensor ids,Target mode) {
         y=norm(x,p+(smol?"post_attention_layernorm":"ln_2"));
         if(smol) x=x+linear(at::silu(linear(y,"mlp.gate_proj"))*linear(y,"mlp.up_proj"),"mlp.down_proj");
         else x=x+linear(at::gelu(linear(y,"mlp.c_fc"),"tanh"),"mlp.c_proj");
-        if(mode==Target::device && (layer+1)%3==0)
-            std::cout<<(smol?"SmolLM":"GPT-2")<<" layer="<<layer+1<<" cycles="<<stats.cycles<<std::endl;
+        if(devices && (layer+1)%(smol?10:4)==0)
+            std::cout<<(smol?"SmolLM":"GPT-2")<<" layer="<<layer+1<<"    aggregate RTL cycles="<<devices->cycles<<std::endl;
     }
     return mm(norm(x,smol?"model.norm":"ln_f").narrow(0,n-1,1),word.t()).flatten();
 }
@@ -107,12 +158,15 @@ int main(int argc,char** argv) try {
     TORCH_CHECK(smol || model=="gpt2");
     Weights weights(model);
     auto ids=at::tensor({std::stoi(argv[2]),std::stoi(argv[3])},at::kLong);
-    auto cpu=decode(weights,smol,ids,Target::host);
-    auto result=decode(weights,smol,ids,Target::device);
+    std::cout<<(smol?"SmolLM-135M":"GPT-2 124M")<<"   |   4 PCI devices   |   column and attention head sharding"
+             <<"   |   input IDs "<<argv[2]<<" "<<argv[3]<<std::endl;
+    auto cpu=decode(weights,smol,ids,nullptr);
+    ParallelDecoder devices;
+    auto result=decode(weights,smol,ids,&devices);
     auto cosine=at::cosine_similarity(cpu,result,0).item<double>();
+    devices.report();
     std::cout<<model<<" next_id="<<result.argmax().item<int64_t>()<<" fp32_id="<<cpu.argmax().item<int64_t>()
-        <<" cosine="<<cosine<<" cycles="<<stats.cycles<<" submissions="<<stats.submissions
-        <<" products="<<stats.products<<std::endl;
-    TORCH_CHECK(stats.products==(smol?751:337) && stats.cycles && cosine>.90 && result.isfinite().all().item<bool>());
+        <<" cosine="<<cosine<<std::endl;
+    TORCH_CHECK(devices.products==(smol?751:337) && devices.critical && cosine>.90 && result.isfinite().all().item<bool>());
     std::cout<<"PASS "<<model<<" PCI inference"<<std::endl;
 } catch(const std::exception& e){ std::cerr<<e.what()<<'\n';return 1; }

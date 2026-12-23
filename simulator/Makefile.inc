@@ -14,23 +14,23 @@ build/npu-rtld: $(SIM_SOURCE)/server.cpp $(SIM_SOURCE)/socket.hpp $(SIM_SOURCE)/
 .PHONY: guest-kit
 guest-kit:
 	mkdir -p build
-	COPYFILE_DISABLE=1 tar --format=ustar -czf build/pci-client.tgz driver/linux tools/opennpu-stats testing/linux $(ENDPOINT)/hardware.sh pytorch/backend/Makefile.inc pytorch/backend/opennpu/src/core $(TORCH_SRC)
+	COPYFILE_DISABLE=1 tar --format=ustar -czf build/pci-client.tgz driver/linux tools/opennpu-stats tests/pytorch $(ENDPOINT)/hardware.sh pytorch/backend/Makefile.inc pytorch/backend/opennpu/src/core $(TORCH_SRC)
 guest-test:
 	"$(MACVM)" show opennpu-rtl
 	"$(MACVM)" sh opennpu-rtl 'set -o pipefail; (set -ex; who | grep tty1; sh /root/opennpu-client/$(ENDPOINT)/hardware.sh) 2>&1 | tee >(sed -u "s/$$/\\r/" >/dev/tty1)'
 
 # The baseline uses the same shared object as LibTorch. Two isolated builds
 # change one RTL operator or insert one instruction in the firmware.
-build/mutation/rtl.hpp: $(RTL) build/npu-vlog
+build/mutation/chip.h: $(RTL) build/npu-vlog
 	mkdir -p $(@D)
 	sed 's/acc + x \* y/acc - x * y/' rtl/v0.3/tensor_lane.sv >$(@D)/lane.sv
-	build/npu-vlog $(subst rtl/v0.3/tensor_lane.sv,build/mutation/lane.sv,$(RTL)) >$@
-build/latency/rtl.hpp: $(RTL) build/npu-vlog
+	build/npu-vlog --native $(subst rtl/v0.3/tensor_lane.sv,build/mutation/lane.sv,$(RTL)) >$@
+build/latency/chip.h: $(RTL) build/npu-vlog
 	mkdir -p $(@D)
 	(echo 'lw x0, 4(x0)'; cat firmware/src/core/monitor.S) | build/npu-as >$(@D)/monitor.sv
-	build/npu-vlog $(@D)/monitor.sv $(filter-out build/monitor.sv,$(RTL)) >$@
-build/mutation/check build/latency/check: build/%/check: build/%/rtl.hpp verification/src/core/mutation.cpp $(TORCH_DIR)/src/core/bridge.cpp $(RTL_CORE)
-	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 -I$(@D) $(INCLUDES) $(filter %.cpp,$^) -DEXPECTED=$(if $(filter mutation,$*),-6,6) -DCYCLES=$(if $(filter mutation,$*),97,98) -o $@
+	build/npu-vlog --native $(@D)/monitor.sv $(filter-out build/monitor.sv,$(RTL)) >$@
+build/mutation/check build/latency/check: build/%/check: build/%/chip.o verification/src/core/mutation.cpp $(TORCH_DIR)/src/core/bridge.cpp $(RTL_CORE)
+	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 -I$(@D) $(INCLUDES) $(filter %.cpp %.o,$^) -DEXPECTED=$(if $(filter mutation,$*),-6,6) -DCYCLES=$(if $(filter mutation,$*),97,98) -o $@
 build/baseline: verification/src/core/mutation.cpp build/libopennpu.so
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $^ $(RTL_SEARCH) -DEXPECTED=6 -DCYCLES=97 -o $@
 mutation: build/baseline build/mutation/check build/latency/check
