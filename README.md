@@ -7,7 +7,7 @@ We launched this project to challenge the rise of an **AI oligarchy** dominated 
 ```sh
 git clone --recurse-submodules git@github.com:roisincrtai/open-npu.git
 cd open-npu
-git -C miira-llm remote set-url --push origin disabled://read-only
+make submodules
 ```
 
 For an existing checkout run `git submodule update --init --recursive`. Miira is a pinned, read-only workload dependency. Never edit or push it from Open-NPU. Git stores the pinned revision and fetch URL. The push guard is local to each clone.

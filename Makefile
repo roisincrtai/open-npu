@@ -18,3 +18,7 @@ demo: $(SIM)
 
 study:
 	$(PYTHON) -m research.scaling
+
+.PHONY: submodules
+submodules:
+	$(PYTHON) tools/submodules.py --setup
