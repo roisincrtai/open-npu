@@ -1,0 +1,47 @@
+#include "module.hpp"
+#include <regex>
+#include <stdexcept>
+
+namespace hdl {
+// Only unsigned operations are part of this dialect. Parenthesize mixed
+// precedence expressions. Array accesses are checked by the emulator.
+string Module::expression(string text) const {
+    static const std::regex token(R"(\s*([0-9]+'[hd][0-9a-fA-F]+|[0-9]+|[A-Za-z_]\w*|<<|>>|==|!=|<=|>=|&&|\|\||[()!~+*/%&|^?:<>\[\]-]))");
+    static const std::regex select(R"(\[([0-9]+)(?::([0-9]+))?\])");
+    string out;
+    while (!text.empty()) {
+        std::smatch m;
+        if (!regex_search(text, m, token, std::regex_constants::match_continuous))
+            throw std::invalid_argument("unsupported expression " + text);
+        string t = m[1];
+        text = m.suffix();
+        if (isdigit(t.front())) {
+            auto pos = t.find('\'');
+            unsigned bits = pos == string::npos ? 32 : std::stoul(t.substr(0,pos));
+            string digits = pos == string::npos ? t : t.substr(pos+2);
+            size_t end;
+            auto n = std::stoull(digits, &end, pos != string::npos && t[pos+1]=='h' ? 16 : 10);
+            if ((bits != 32 && bits != 64) || (bits == 32 && n > 0xffffffffu) || end != digits.size())
+                throw std::invalid_argument("unsupported literal " + t);
+            t = std::to_string(n) + (bits == 64 ? "ull" : "u");
+        } else if (isalpha(t.front()) || t.front() == '_') {
+            if (!nets.count(t)) throw std::invalid_argument("unknown net " + t);
+            const auto& net = nets.at(t);
+            if (net.depth) {
+                if (text.empty() || text[0]!='[') throw std::invalid_argument("array index required");
+                t += ".at";
+            } else if (!text.empty() && text[0]=='[') {
+                if (!regex_search(text, m, select, std::regex_constants::match_continuous))
+                    throw std::invalid_argument("constant bit range required");
+                unsigned hi = std::stoul(m[1]), lo = m[2].matched ? std::stoul(m[2]) : hi;
+                if (hi >= net.width || lo > hi) throw std::invalid_argument("out of range select");
+                t = "((" + t + " >> " + std::to_string(lo) + ") & " + mask(hi-lo+1) + ")";
+                text = m.suffix();
+            }
+        } else if (t=="[") t="(";
+        else if (t=="]") t=")";
+        out += " " + t;
+    }
+    return out;
+}
+}

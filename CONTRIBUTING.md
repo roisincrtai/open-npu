@@ -2,7 +2,7 @@
 
 Develop functional hardware and software from published specifications, papers, mathematical definitions and project-authored design notes. Do not copy, translate, wrap or import third-party cores, including open-source CPU, accelerator, controller and interconnect RTL. The same rule covers vendor-generated functional IP. Maintain independent verification models.
 
-External compilers, simulators, formal tools and physical design tools are welcome. FPGA LUTs, registers, block RAM and DSP multipliers are permitted physical primitives. Keep device-specific mapping in isolated wrappers and provide portable SystemVerilog behavior for verification.
+Build the Verilog compiler, emulator and EDA tools independently in C++. Swift supplies the UI. General-purpose host compilers and build utilities are allowed. Do not invoke external EDA tools. FPGA LUTs, registers, block RAM and DSP multipliers are permitted physical primitives. Keep device-specific mapping in isolated wrappers and provide portable SystemVerilog behavior for verification.
 
 Every hardware package must include a PROVENANCE.md alongside its sources. Record the following information before merging.
 

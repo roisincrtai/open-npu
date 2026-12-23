@@ -1,0 +1,96 @@
+import SwiftUI
+
+@main
+struct Workbench: App {
+    init() {
+        let args = CommandLine.arguments
+        if args.count > 1 {
+            guard args.count == 2, let action = Command.all.first(where: { $0.id == args[1] }) else {
+                print("Usage: npu [" + Command.all.map(\.id).joined(separator: "|") + "]")
+                exit(args[1] == "--help" ? 0 : 2)
+            }
+            let process = action.task()
+            do { try process.run() } catch { print(error); exit(1) }
+            process.waitUntilExit()
+            exit(process.terminationStatus)
+        }
+    }
+
+    var body: some Scene {
+        WindowGroup("Open-NPU") { Console().frame(minWidth: 850, minHeight: 520) }
+    }
+}
+
+struct Console: View {
+    @State private var selected: String? = "verify"
+    @State private var running: String?
+    @State private var logs: [String: String] = [:]
+    @State private var results: [String: Int32] = [:]
+
+    var body: some View {
+        NavigationSplitView {
+            List(Command.all, selection: $selected) { item in
+                HStack {
+                    Label(item.title, systemImage: item.symbol)
+                    Spacer()
+                    if let status = results[item.id] {
+                        Image(systemName: status == 0 ? "checkmark.circle.fill" : "xmark.circle.fill")
+                            .foregroundStyle(status == 0 ? Color.green : .red)
+                    }
+                }
+            }.navigationSplitViewColumnWidth(min: 225, ideal: 245)
+        } detail: {
+            if let action = Command.all.first(where: { $0.id == selected }) {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack {
+                        Text(action.title).font(.title.bold())
+                        Spacer()
+                        if running == action.id { ProgressView().controlSize(.small) }
+                        Button("Run", systemImage: "play.fill") { launch(action) }
+                            .buttonStyle(.borderedProminent).disabled(running != nil)
+                            .keyboardShortcut(.return, modifiers: .command)
+                    }
+                    Text(action.detail).foregroundStyle(.secondary)
+                    ScrollView([.vertical, .horizontal]) {
+                        Text(logs[action.id] ?? "$ build/npu " + action.id)
+                            .font(.system(.body, design: .monospaced)).textSelection(.enabled).padding()
+                    }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .background(.background, in: RoundedRectangle(cornerRadius: 10))
+                    Text("Local emulator   /   Physical verification pending").font(.caption)
+                }.padding(24)
+            }
+        }
+    }
+
+    func launch(_ command: Command) {
+        running = command.id
+        results[command.id] = nil
+        logs[command.id] = "$ build/npu " + command.id + "\n"
+        DispatchQueue.global().async {
+            let process = command.task()
+            let pipe = Pipe()
+            process.standardOutput = pipe
+            process.standardError = pipe
+            var status: Int32 = 1
+            do {
+                try process.run()
+                while true {
+                    let bytes = pipe.fileHandleForReading.availableData
+                    if bytes.isEmpty { break }
+                    let message = String(decoding: bytes, as: UTF8.self)
+                    DispatchQueue.main.async { logs[command.id, default: ""] += message }
+                }
+                process.waitUntilExit()
+                status = process.terminationStatus
+            } catch {
+                DispatchQueue.main.async { logs[command.id] = error.localizedDescription }
+            }
+            let code = status
+            DispatchQueue.main.async {
+                results[command.id] = code
+                logs[command.id, default: ""] += "\nExit status \(code)"
+                running = nil
+            }
+        }
+    }
+}

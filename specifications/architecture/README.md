@@ -46,7 +46,7 @@ The workstation model implements one queue, one local memory and one external by
 | 0.6 | Mixed precision | Bit-level rounding and exceptional-value tests on a larger FPGA |
 | 0.7 | Multiple clusters | Ordering, contention, progress and traffic measurements |
 | 0.8 | Compiler, runtime and Miira | Reproducible model revision, tokenizer, quantization metadata and output comparisons |
-| 0.9 | ASIC feasibility | OpenROAD and open PDK area, timing and power studies |
+| 0.9 | ASIC feasibility | Independent tools and open PDK area, timing and power studies |
 | 1.0 | Public reference | Rebuildable FPGA release with documentation and provenance |
 | 2.0 / 3.0 | A100 / H100 scaling | Matched-workload inference comparisons and physical design evidence |
 
