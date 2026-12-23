@@ -36,7 +36,10 @@ void Module::parse(string line) {
     static const std::regex write(R"(if \((.*)\) ([A-Za-z_]\w*)(?:\[(.+)\])? <= (.+);)");
     static const std::regex connect(R"(assign ([A-Za-z_]\w*) = (.*);)");
     std::smatch m;
-    if (phase == header && line == "module "+name+" (") { phase = ports; return; }
+    if (phase == header) {
+        static const std::regex start(R"(module ([A-Za-z_]\w*) *\()");
+        if (regex_match(line,m,start)) { name=m[1]; phase=ports; return; }
+    }
     if (phase == ports && line == ");") { phase = logic; return; }
     if (phase == logic && line == "always_ff @(posedge clk) begin") { phase = clocked; return; }
     if (phase == clocked && line == "end") { phase = closed; return; }

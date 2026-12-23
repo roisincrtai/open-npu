@@ -24,7 +24,7 @@ make demo
 make study
 ```
 
-The [demo](benchmarks/projection.py) projects two four-element token vectors into three channels. The [encoder](compiler/commands.py) allocates scratchpad space, packs the weights and emits five commands. The [runtime](runtime/functional.py) runs the [simulator](simulator/main.cpp) and the demo checks each output against the [reference](verification/reference/integer.py).
+The [demo](benchmarks/projection.py) projects two four-element token vectors into three channels. The [encoder](compiler/commands.py) allocates scratchpad space, packs the weights and emits five commands. The [runtime](runtime/functional.py) runs the [simulator](simulator/src/core/main.cpp) and the demo checks each output against the [reference](verification/reference/integer.py).
 
 ```text
 5 commands, 32 host bytes

@@ -5,11 +5,13 @@ struct Workbench: App {
     init() {
         let args = CommandLine.arguments
         if args.count > 1 {
-            guard args.count == 2, let action = Command.all.first(where: { $0.id == args[1] }) else {
+            guard args.count == 2 || args[1] == "compile", let action = Command.all.first(where: { $0.id == args[1] }) else {
                 print("Usage: npu [" + Command.all.map(\.id).joined(separator: "|") + "]")
                 exit(args[1] == "--help" ? 0 : 2)
             }
-            let process = action.task()
+            let process = action.task(files: args.dropFirst(2).map {
+                URL(fileURLWithPath: $0).standardizedFileURL.path
+            })
             do { try process.run() } catch { print(error); exit(1) }
             process.waitUntilExit()
             exit(process.terminationStatus)
@@ -22,6 +24,7 @@ struct Workbench: App {
 }
 
 struct Console: View {
+    @State private var files: [String] = []
     @State private var selected: String? = "verify"
     @State private var running: String?
     @State private var logs: [String: String] = [:]
@@ -50,6 +53,9 @@ struct Console: View {
                             .buttonStyle(.borderedProminent).disabled(running != nil)
                             .keyboardShortcut(.return, modifiers: .command)
                     }
+                    if action.id == "compile" {
+                        SourcePicker(files: $files).disabled(running != nil)
+                    }
                     Text(action.detail).foregroundStyle(.secondary)
                     ScrollView([.vertical, .horizontal]) {
                         Text(logs[action.id] ?? "$ build/npu " + action.id)
@@ -66,8 +72,9 @@ struct Console: View {
         running = command.id
         results[command.id] = nil
         logs[command.id] = "$ build/npu " + command.id + "\n"
+        let inputs = files
         DispatchQueue.global().async {
-            let process = command.task()
+            let process = command.task(files: inputs)
             let pipe = Pipe()
             process.standardOutput = pipe
             process.standardError = pipe

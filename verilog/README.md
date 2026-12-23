@@ -4,7 +4,7 @@
 
 Supported subset for trusted repository sources only
 
-- One module per matching file, one statement per line. Unsigned scalar and packed nets up to 64 bits. Unpacked zero-based register arrays with checked indexing.
+- One module per file, one statement per line. Unsigned scalar and packed nets up to 64 bits. Unpacked zero-based register arrays with checked indexing.
 - Declare inputs and outputs first. List combinational wires in dependency order. Use constant bit selects, unsigned arithmetic, comparisons, shifts within width, and conditional expressions. Use explicit 32-bit intermediates and 64-bit literals for extended products. Parenthesize mixed expressions with C++ precedence in mind.
 - One positive-edge block with guarded nonblocking writes. Compose modules using the emulator harness. No timing delays, X/Z propagation, arbitrary language support, synthesis or device mapping.
 

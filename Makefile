@@ -6,7 +6,7 @@ SIM := build/open-npu
 .PHONY: all test demo study
 all: $(SIM)
 
-$(SIM): simulator/main.cpp
+$(SIM): simulator/src/core/main.cpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -std=c++17 $< -o $@
 
@@ -26,16 +26,16 @@ submodules:
 RTL := $(sort $(wildcard rtl/v*/*.sv))
 .PHONY: compile cpu verify
 compile: build/rtl.hpp
-build/npu-vlog: $(wildcard verilog/*.cpp verilog/*.hpp)
+build/npu-vlog: $(wildcard verilog/src/core/*.cpp verilog/src/core/*.hpp)
 	mkdir -p build
-	$(CXX) $(CXXFLAGS) -std=c++17 verilog/*.cpp -o $@
+	$(CXX) $(CXXFLAGS) -std=c++17 verilog/src/core/*.cpp -o $@
 
 build/rtl.hpp: build/npu-vlog $(RTL)
 	mkdir -p build
 	./build/npu-vlog $(RTL) > $@.tmp
 	mv $@.tmp $@
 
-build/cpu: verification/emulator/cpu.cpp build/rtl.hpp
+build/cpu: verification/src/core/cpu.cpp build/rtl.hpp
 	$(CXX) $(CXXFLAGS) -std=c++17 -Ibuild $< -o $@
 
 cpu: build/cpu
@@ -44,7 +44,14 @@ cpu: build/cpu
 verify: test cpu
 
 .PHONY: ui
-ui: build/npu
-build/npu: $(wildcard workbench/*.swift)
+ui: build/npu build/npu-vlog
+build/npu: $(wildcard */src/ui/*.swift)
 	mkdir -p build
 	swiftc -module-cache-path build/swift-cache -parse-as-library $^ -o $@
+
+.PHONY: tile
+build/tile: verification/src/core/tile.cpp emulator/src/core/tile.hpp build/rtl.hpp
+	$(CXX) $(CXXFLAGS) -std=c++17 -Ibuild -Iemulator/src/core $< -o $@
+tile: build/tile
+	./build/tile
+verify: tile
