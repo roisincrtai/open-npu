@@ -1,1 +1,1 @@
-The driver only presents input ports, samples output ports and clocks the translated SystemVerilog. The generated top has no hand-written C++ substitute. It must be rebuilt from the tracked RTL. See the [clocked emulator](../../../emulator/README.md).
+The driver only presents input ports, samples output ports and clocks the translated SystemVerilog. The generated top has no hand-written C++ substitute. It must be rebuilt from the tracked RTL. See the [clocked emulator](../../emulator/README.md).

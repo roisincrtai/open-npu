@@ -1,10 +1,10 @@
 SIM_SOURCE := simulator/src/core
 .PHONY: cycles socket-test guest-test mutation
-build/cycles: research/src/core/cycles.cpp asic/src/core/budget.hpp $(DEVICE_DEPS)
-	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) -Iasic/src/core $< $(DEVICE) $(RTL_SEARCH) -o $@
+build/cycles: tools/design/studies/src/core/cycles.cpp tools/design/src/core/budget.hpp $(DEVICE_DEPS)
+	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) -Itools/design/src/core $< $(DEVICE) $(RTL_SEARCH) -o $@
 cycles: build/cycles
 	build/cycles $(MHz)
-build/socket-test: verification/src/core/socket.cpp $(SIM_SOURCE)/socket.hpp build/npu-rtld
+build/socket-test: tests/verification/src/core/socket.cpp $(SIM_SOURCE)/socket.hpp build/npu-rtld
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) -I$(SIM_SOURCE) $< -o $@
 socket-test: build/socket-test
 	build/socket-test
@@ -29,9 +29,9 @@ build/latency/chip.h: $(RTL) build/npu-vlog
 	mkdir -p $(@D)
 	(echo 'lw x0, 4(x0)'; cat firmware/src/core/monitor.S) | build/npu-as >$(@D)/monitor.sv
 	build/npu-vlog --native $(@D)/monitor.sv $(filter-out build/monitor.sv,$(RTL)) >$@
-build/mutation/check build/latency/check: build/%/check: build/%/chip.o verification/src/core/mutation.cpp $(TORCH_DIR)/src/core/bridge.cpp oncc/src/core/lowering.hpp pytorch/backend/opennpu/src/core/transport.hpp pytorch/backend/opennpu-sim/src/core/transport.hpp $(RTL_CORE)
+build/mutation/check build/latency/check: build/%/check: build/%/chip.o tests/verification/src/core/mutation.cpp $(TORCH_DIR)/src/core/bridge.cpp oncc/src/core/lowering.hpp pytorch/backend/opennpu/src/core/transport.hpp pytorch/backend/opennpu-sim/src/core/transport.hpp $(RTL_CORE)
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 -I$(@D) $(INCLUDES) $(filter %.cpp %.o,$^) -DEXPECTED=$(if $(filter mutation,$*),-6,6) -DCYCLES=$(if $(filter mutation,$*),97,98) -o $@
-build/baseline: verification/src/core/mutation.cpp build/libopennpu.so
+build/baseline: tests/verification/src/core/mutation.cpp build/libopennpu.so
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $^ $(RTL_SEARCH) -DEXPECTED=6 -DCYCLES=97 -o $@
 mutation: build/baseline build/mutation/check build/latency/check
 	build/baseline
@@ -46,7 +46,7 @@ build/products/%/product.hpp: build/generate build/npu-vlog
 	build/generate $* >$(@D)/product.sv
 	build/npu-vlog $(@D)/product.sv >$@.tmp
 	mv $@.tmp $@
-build/cluster: $(SIM_SOURCE)/cluster.cpp $(SIM_SOURCE)/config.hpp $(SIM_SOURCE)/precision.hpp $(SIM_SOURCE)/socket.hpp $(DEVICE_DEPS) $(FABRIC) open-link/src/core/channel.hpp open-switch/src/core/rack.hpp open-switch/src/core/network.hpp $(PACKED_HEADERS) driver/linux/src/core/submit.hpp
+build/cluster: $(SIM_SOURCE)/cluster.cpp $(SIM_SOURCE)/config.hpp $(SIM_SOURCE)/precision.hpp $(SIM_SOURCE)/socket.hpp $(DEVICE_DEPS) $(FABRIC) simulator/open-link/src/core/channel.hpp simulator/open-switch/src/core/rack.hpp simulator/open-switch/src/core/network.hpp $(PACKED_HEADERS) driver/linux/src/core/submit.hpp
 	$(CXX) $(CXXFLAGS) -std=c++17 $(INCLUDES) $< $(FABRIC) $(DEVICE) $(RTL_SEARCH) -o $@
 cluster: build/cluster
 	build/cluster
@@ -65,7 +65,7 @@ uart-test: build/transfer
 	FPGA_MODE=board-test build/transfer
 verify: uart-test
 
-build/hbm: verification/src/core/memory.cpp $(DEVICE_DEPS)
+build/hbm: tests/verification/src/core/memory.cpp $(DEVICE_DEPS)
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) -Isimulator/src/core $< $(DEVICE) $(RTL_SEARCH) -o $@
 .PHONY: hbm
 hbm: build/hbm

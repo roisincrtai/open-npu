@@ -3,7 +3,7 @@ set -eu
 export NPU_MODEL=tiny-2G NPU_HBM_GB=2 NPU_CHIPS=4 NPU_PCI=10f0
 export NPU_CORES=1 NPU_THREADS=1 NPU_MW=2000 NPU_CORE_MW=250 NPU_PRECISION=8
 build() {
-    report=$(sh products/build-artifact.sh)
+    report=$(sh tools/products/build-artifact.sh)
     echo "$report"
     binary=$(echo "$report" | awk '/^ARTIFACT /{print $2}')
     test -x "$binary"

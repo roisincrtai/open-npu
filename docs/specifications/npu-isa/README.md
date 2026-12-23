@@ -28,7 +28,7 @@ LOAD and STORE copy consecutive bytes. Compute commands address local memory onl
 
 See [arithmetic](../arithmetic/README.md) for numerical semantics and [memory](../memory-model/README.md) for validation, ordering and faults.
 
-DOT multiplies pairs of 32-bit words in the [compiled packing](../../products/README.md) and reduces their elements modulo 2⁶⁴. Invalid ternary and INT3 codes trap. WDOT uses one little-endian 64-bit slot per input element and one output slot, aligned to four bytes. Narrow input formats occupy the low bits. Unused result bits are zero.
+DOT multiplies pairs of 32-bit words in the [compiled packing](../../../tools/products/README.md) and reduces their elements modulo 2⁶⁴. Invalid ternary and INT3 codes trap. WDOT uses one little-endian 64-bit slot per input element and one output slot, aligned to four bytes. Narrow input formats occupy the low bits. Unused result bits are zero.
 
 | WDOT format | Input | Accumulation |
 |---:|---|---|

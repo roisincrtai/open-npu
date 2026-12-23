@@ -1,17 +1,30 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="brand/OpenNPU-dark.svg">
-  <img src="brand/OpenNPU.svg" alt="OpenNPU" width="410">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/OpenNPU-dark.svg">
+  <img src="docs/brand/OpenNPU.svg" alt="OpenNPU" width="410">
 </picture>
 
 We launched this project to challenge the rise of an **AI oligarchy** dominated by NVIDIA and Anthropic. Our mission is to democratize AI computing by developing an open-source NPU/GPU, with the initial goal of rivaling NVIDIA’s H200 GPU, Huawei’s Ascend NPUs, and Google’s TPUs.
 
 **OpenNPU is a neural processor designed in SystemVerilog.** The [chip top](rtl/opennpu.sv) connects a 256-entry command store, an [8 × 8 INT8 array](rtl/core/npu_soc.sv), [packed integer](rtl/compute/packed_dot.sv) and [wide arithmetic](rtl/compute/fp/wide_dot.sv) lanes, a 128 KiB scratchpad and a full-duplex peer interface. A separate RV32 CPU controls issue and completion. The tensor engines execute the arithmetic.
 
-Within a node, [open-link](open-link/README.md) connects up to 16 NPUs in a switchless full mesh with digital SerDes pairs. One PCIe [open-switch](open-switch/README.md) connects 2–8 nodes in a rack. The [hardware source map](rtl/README.md) covers the processor, arithmetic units and interconnect. FPGA and ASIC verification remain pending.
+Within a node, [open-link](simulator/open-link/README.md) connects up to 16 NPUs in a switchless full mesh with digital SerDes pairs. One PCIe [open-switch](simulator/open-switch/README.md) connects 2–8 nodes in a rack. The [hardware source map](rtl/README.md) covers the processor, arithmetic units and interconnect. FPGA and ASIC verification remain pending.
 
 [Read the technical report (PDF)](latex/techreport/OpenNPU.pdf)
 
 The [non-commercial licenses](LICENSE.md) make this release source-available.
+
+## Repository map
+
+| Area | Contents |
+|---|---|
+| [rtl](rtl/) and [firmware](firmware/) | Chip, interconnect, FPGA tops and RV32 monitor |
+| [verilog](verilog/) and [oncc](oncc/) | Hardware compiler and native operator compiler |
+| [simulator](simulator/) | Clocked execution, node and rack connections, MacVM endpoint and Swift app |
+| [driver](driver/) and [pytorch](pytorch/) | Linux PCI driver and LibTorch backends |
+| [tools](tools/) | Product builds, FPGA transfer, hardware statistics, design studies and shared app infrastructure |
+| [tests](tests/) | RTL, compiler, PyTorch, workload and verification suites |
+| [docs](docs/) and [latex](latex/techreport/) | Specifications, diagrams, console captures, artwork and report |
+| [submodules](submodules/) | Pinned dependencies |
 
 ## Build and verify
 
@@ -97,7 +110,7 @@ A proposed 208-cluster design with 2,048 BF16 fused multiply-add units per clust
 
 ### Current RTL at hypothetical clock rates
 
-`make silicon` converts measured device cycles into service times under [two hypothetical clock assumptions](research/README.md). These are idealized accelerator-only times. They exclude CPU work, PCI overhead, synchronization and external memory waits beyond the simulated interface. The process labels do not establish achievable clocks.
+`make silicon` converts measured device cycles into service times under [two hypothetical clock assumptions](tools/design/studies/README.md). These are idealized accelerator-only times. They exclude CPU work, PCI overhead, synchronization and external memory waits beyond the simulated interface. The process labels do not establish achievable clocks.
 
 | Workload | 7 nm at 0.8 GHz | 4 nm at 1.2 GHz |
 |---|---:|---:|
@@ -141,19 +154,19 @@ build/npu fpga
 | `firmware` | Assemble the RV32 monitor into the instruction ROM |
 | `compile` | [Verilog compiler](verilog/README.md) builds a native chip object and verification headers |
 | `cpu`, `tile` | RV32 arithmetic, stalls, traps, 65,536 signed byte products and 64 tile shapes |
-| `demo`, `soc` | [Verification reference](verification/reference/cpp/main.cpp) and [clocked emulator](emulator/README.md) compare output bytes under backpressure |
+| `demo`, `soc` | [Verification reference](tests/verification/reference/cpp/main.cpp) and [clocked emulator](simulator/emulator/README.md) compare output bytes under backpressure |
 | `transformer` | Six quantized projections with host attention, residuals and ReLU |
-| `products` | [Seven packed DOT variants](products/README.md) and BF16/FP32 conversions |
+| `products` | [Seven packed DOT variants](tools/products/README.md) and BF16/FP32 conversions |
 | `fma-test` | FP16, BF16, TF32, FP32, FP64 and INT64 arithmetic with queue readback |
 | `peer-test`, `pcie-test` | Two chips exchanging results through SerDes and the PCIe transaction interface with banked SRAM |
 | `burst-test`, `external-dma` | Masked writes, unaligned bursts, backpressure and memory aperture limits |
-| `network` | [Switchless open-link](open-link/README.md) within each 16-NPU node and [open-switch](open-switch/README.md) between servers in one rack |
-| `models` | Reduced ViT and GPT-2 blocks plus the [Miira XS mixer fixture](miira/README.md) with pinned tokenizer and config, deterministic synthetic weights and a host recurrence |
-| `budget`, `study`, `a100`, `h100` | [ASIC bounds](asic/README.md) and [scaling assumptions](research/README.md) |
+| `network` | [Switchless open-link](simulator/open-link/README.md) within each 16-NPU node and [open-switch](simulator/open-switch/README.md) between servers in one rack |
+| `models` | Reduced ViT and GPT-2 blocks plus the [Miira XS mixer fixture](tests/workloads/miira/README.md) with pinned tokenizer and config, deterministic synthetic weights and a host recurrence |
+| `budget`, `study`, `a100`, `h100` | [ASIC bounds](tools/design/README.md) and [scaling assumptions](tools/design/studies/README.md) |
 | `fpga` | [ULX3S RTL](tools/fpga-downloader/README.md) with a known answer, error injection and reset recovery |
 
 ## Architecture and provenance
 
-The [architecture](specifications/architecture/README.md) separates the [RISC-V control plane](specifications/cpu-isa/README.md) from the [tensor command ISA](specifications/npu-isa/README.md). The [arithmetic](specifications/arithmetic/README.md) and [memory](specifications/memory-model/README.md) specifications define the reference ABI. The [verification record](verification/README.md) distinguishes emulator evidence from pending hardware milestones.
+The [architecture](docs/specifications/architecture/README.md) separates the [RISC-V control plane](docs/specifications/cpu-isa/README.md) from the [tensor command ISA](docs/specifications/npu-isa/README.md). The [arithmetic](docs/specifications/arithmetic/README.md) and [memory](docs/specifications/memory-model/README.md) specifications define the reference ABI. The [verification record](tests/verification/README.md) distinguishes emulator evidence from pending hardware milestones.
 
-The [RTL source list](rtl/files.f) orders modules by dependency. [Provenance](rtl/PROVENANCE.md) records their origins and verification scope. See [contribution rules](CONTRIBUTING.md) and the [brand assets](brand/OpenNPU.svg).
+The [RTL source list](rtl/files.f) orders modules by dependency. [Provenance](rtl/PROVENANCE.md) records their origins and verification scope. See [contribution rules](CONTRIBUTING.md) and the [brand assets](docs/brand/OpenNPU.svg).

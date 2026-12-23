@@ -4,7 +4,7 @@ Open-NPU is an independent inference processor research project. Its three inten
 
 ## Implemented chip
 
-The [active source hierarchy](../../rtl/README.md) contains one RV32 control core and an independent 8 × 8 INT8 array, a selectable packed dot product, a wide fused arithmetic lane, vector add, requantization, a 128 KiB scratchpad and one full-duplex peer interface. The [command set](../npu-isa/README.md) defines nine operations. A separate [evaluation top](../../rtl/fpga/evaluation.sv) translates byte DMA into aligned 64-bit transactions.
+The [active source hierarchy](../../../rtl/README.md) contains one RV32 control core and an independent 8 × 8 INT8 array, a selectable packed dot product, a wide fused arithmetic lane, vector add, requantization, a 128 KiB scratchpad and one full-duplex peer interface. The [command set](../npu-isa/README.md) defines nine operations. A separate [evaluation top](../../../rtl/fpga/evaluation.sv) translates byte DMA into aligned 64-bit transactions.
 
 ## Proposed scale-out design
 

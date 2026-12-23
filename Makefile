@@ -5,7 +5,7 @@ REFERENCE := build/reference
 .PHONY: all test demo study
 all: $(REFERENCE) build/npu-emu build/npu-vlog
 
-$(REFERENCE): verification/reference/cpp/main.cpp verification/reference/cpp/functional.hpp
+$(REFERENCE): tests/verification/reference/cpp/main.cpp tests/verification/reference/cpp/functional.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $< -o $@
 
@@ -13,7 +13,7 @@ $(REFERENCE): verification/reference/cpp/main.cpp verification/reference/cpp/fun
 functional: $(REFERENCE) build/npu-vlog build/hdl-check soc
 	sh tools/submodules.sh
 	build/hdl-check
-build/hdl-check: verification/src/core/hdl.cpp $(wildcard verilog/src/core/*.cpp verilog/src/core/*.hpp)
+build/hdl-check: tests/verification/src/core/hdl.cpp $(wildcard verilog/src/core/*.cpp verilog/src/core/*.hpp)
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 -Iverilog/src/core $(filter-out verilog/src/core/main.cpp,$(filter %.cpp,$^)) -o $@
 
@@ -48,9 +48,9 @@ build/npu-vlog: $(wildcard verilog/src/core/*.cpp verilog/src/core/*.hpp)
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 verilog/src/core/*.cpp -o $@
 
-build/rtl.hpp: build/npu-vlog $(RTL) rtl/studies/bandwidth_budget.sv
+build/rtl.hpp: build/npu-vlog $(RTL) tools/design/studies/bandwidth_budget.sv
 	mkdir -p build
-	./build/npu-vlog $(RTL) rtl/studies/bandwidth_budget.sv > $@.tmp
+	./build/npu-vlog $(RTL) tools/design/studies/bandwidth_budget.sv > $@.tmp
 	mv $@.tmp $@
 
 build/chip.h: build/npu-vlog $(RTL)
@@ -59,7 +59,7 @@ build/chip.h: build/npu-vlog $(RTL)
 build/chip.o build/mutation/chip.o build/latency/chip.o: %.o: %.h
 	$(CC) -std=c11 -O3 -fPIC -DRTL_IMPLEMENTATION -x c -c $< -o $@
 
-build/cpu: verification/src/core/cpu.cpp build/rtl.hpp
+build/cpu: tests/verification/src/core/cpu.cpp build/rtl.hpp
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 -Ibuild $< -o $@
 
 cpu: build/cpu
@@ -68,16 +68,16 @@ cpu: build/cpu
 test: verify
 verify: functional cpu demo cycles socket-test mutation
 
-include workbench/Makefile.inc
+include tools/workbench/Makefile.inc
 
 .PHONY: tile
-build/tile: verification/src/core/tile.cpp emulator/src/core/tile.hpp build/rtl.hpp
-	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 -Ibuild -Iemulator/src/core $< -o $@
+build/tile: tests/verification/src/core/tile.cpp simulator/emulator/src/core/tile.hpp build/rtl.hpp
+	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 -Ibuild -Isimulator/emulator/src/core $< -o $@
 tile: build/tile
 	./build/tile
 verify: tile
 
-EMU := emulator/src/core
+EMU := simulator/emulator/src/core
 INCLUDES := -Idriver/linux/include -Idriver/linux/src/core -Ibuild -I$(EMU) -Ifirmware/src/core
 RTL_CORE := simulator/src/core/rtl.cpp $(EMU)/validate.cpp
 DEVICE := build/libopennpu-rtl.so
@@ -97,35 +97,35 @@ build/npu-emu: $(EMU)/main.cpp $(DEVICE_DEPS)
 .PHONY: soc
 soc: build/npu-emu build/system-test
 	build/system-test
-build/system-test: verification/src/core/system.cpp verification/reference/cpp/functional.hpp compiler/src/core/projection.cpp $(DEVICE_DEPS)
-	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) $< compiler/src/core/projection.cpp $(DEVICE) $(RTL_SEARCH) -o $@
+build/system-test: tests/verification/src/core/system.cpp tests/verification/reference/cpp/functional.hpp oncc/src/projection/projection.cpp oncc/src/core/lowering.hpp $(DEVICE_DEPS)
+	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) $< oncc/src/projection/projection.cpp $(DEVICE) $(RTL_SEARCH) -o $@
 verify: soc
 
-INCLUDES += -Icompiler/src/core -Iruntime/src/core
-RUNTIME := compiler/src/core/projection.cpp runtime/src/core/inference.cpp
-RUNTIME_DEPS := $(DEVICE_DEPS) $(RUNTIME) $(wildcard compiler/src/core/*.hpp runtime/src/core/*.hpp)
+INCLUDES += -Ioncc/src/projection -Itests/workloads/runtime/src/core
+RUNTIME := oncc/src/projection/projection.cpp tests/workloads/runtime/src/core/inference.cpp
+RUNTIME_DEPS := oncc/src/core/lowering.hpp $(DEVICE_DEPS) $(RUNTIME) $(wildcard oncc/src/projection/*.hpp tests/workloads/runtime/src/core/*.hpp)
 .PHONY: transformer
-build/transformer: benchmarks/src/core/transformer.cpp $(RUNTIME_DEPS)
+build/transformer: tests/workloads/benchmarks/src/core/transformer.cpp $(RUNTIME_DEPS)
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) $< $(RUNTIME) $(DEVICE) $(RTL_SEARCH) -o $@
 transformer: build/transformer
 	build/transformer >build/transformer.txt
-	diff -u verification/reference/vectors/transformer.txt build/transformer.txt
+	diff -u tests/verification/reference/vectors/transformer.txt build/transformer.txt
 verify: transformer
-include products/Makefile.inc
+include tools/products/Makefile.inc
 
-INCLUDES += -Iopen-link/src/core -Iopen-switch/src/core
-FABRIC := open-switch/src/core/network.cpp
+INCLUDES += -Isimulator/open-link/src/core -Isimulator/open-switch/src/core
+FABRIC := simulator/open-switch/src/core/network.cpp
 .PHONY: network
-build/network: verification/src/core/network.cpp $(RUNTIME_DEPS) $(FABRIC) open-link/src/core/channel.hpp open-switch/src/core/rack.hpp open-switch/src/core/network.hpp
+build/network: tests/verification/src/core/network.cpp $(RUNTIME_DEPS) $(FABRIC) simulator/open-link/src/core/channel.hpp simulator/open-switch/src/core/rack.hpp simulator/open-switch/src/core/network.hpp
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) $< $(FABRIC) $(RUNTIME) $(DEVICE) $(RTL_SEARCH) -o $@
 network: build/network
 	./build/network
 verify: network
 
 .PHONY: miira
-build/miira-xs: miira/src/core/fixture.cpp miira/src/core/lattice.hpp $(RUNTIME_DEPS)
+build/miira-xs: tests/workloads/miira/src/core/fixture.cpp tests/workloads/miira/src/core/lattice.hpp $(RUNTIME_DEPS)
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) $< $(RUNTIME) $(DEVICE) $(RTL_SEARCH) -o $@
-build/tokenizer: verification/src/core/tokenizer.cpp
+build/tokenizer: tests/verification/src/core/tokenizer.cpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $< -o $@
 miira: build/miira-xs build/tokenizer
@@ -134,7 +134,7 @@ miira: build/miira-xs build/tokenizer
 verify: miira
 
 .PHONY: budget
-build/budget: asic/src/core/main.cpp asic/src/core/budget.hpp
+build/budget: tools/design/src/core/main.cpp tools/design/src/core/budget.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $< -o $@
 budget: build/budget
@@ -149,28 +149,28 @@ fpga: build/board
 	./build/board
 verify: fpga
 
-build/OpenNPU.icns: brand/AppIcon.svg workbench/Icon.swift
+build/OpenNPU.icns: docs/brand/AppIcon.svg tools/workbench/Icon.swift
 	mkdir -p build
-	swift -module-cache-path build/swift-cache workbench/Icon.swift
+	swift -module-cache-path build/swift-cache tools/workbench/Icon.swift
 	iconutil --convert icns build/OpenNPU.iconset -o $@
 
 .PHONY: models
-build/models: verification/src/core/models.cpp $(RUNTIME_DEPS)
+build/models: tests/verification/src/core/models.cpp $(RUNTIME_DEPS)
 	$(CXX) $(CXXFLAGS) -std=c++17 $(INCLUDES) $< $(RUNTIME) $(DEVICE) $(RTL_SEARCH) -o $@
 models: build/models miira
 	build/models >build/models.txt
-	diff -u verification/reference/vectors/models.txt build/models.txt
+	diff -u tests/verification/reference/vectors/models.txt build/models.txt
 verify: models
 
 .PHONY: a100
-build/a100: asic/src/core/compare.cpp asic/src/core/schedule.hpp asic/src/core/budget.hpp build/rtl.hpp
+build/a100: tools/design/src/core/compare.cpp tools/design/src/core/schedule.hpp tools/design/src/core/budget.hpp build/rtl.hpp
 	$(CXX) $(CXXFLAGS) -std=c++17 -Ibuild $< -o $@
 a100: build/a100
 	./build/a100
 verify: a100
 
 .PHONY: h100
-build/h100: asic/src/core/compare.cpp asic/src/core/schedule.hpp asic/src/core/budget.hpp asic/src/core/channels.hpp build/rtl.hpp
+build/h100: tools/design/src/core/compare.cpp tools/design/src/core/schedule.hpp tools/design/src/core/budget.hpp tools/design/src/core/channels.hpp build/rtl.hpp
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 -DPROFILE_H -Ibuild $< -o $@
 h100: build/h100
 	./build/h100
@@ -192,11 +192,11 @@ include driver/linux/Makefile.inc
 include simulator/Makefile.inc
 
 .PHONY: silicon
-build/silicon: research/src/core/silicon.cpp asic/src/core/budget.hpp
+build/silicon: tools/design/studies/src/core/silicon.cpp tools/design/src/core/budget.hpp
 	mkdir -p build
-	$(CXX) $(CXXFLAGS) -std=c++17 -UNDEBUG -Iasic/src/core $< -o $@
+	$(CXX) $(CXXFLAGS) -std=c++17 -UNDEBUG -Itools/design/src/core $< -o $@
 silicon: build/silicon
-	build/silicon research/workloads.tsv
+	build/silicon tools/design/studies/workloads.tsv
 verify: silicon
 
 include oncc/Makefile.inc

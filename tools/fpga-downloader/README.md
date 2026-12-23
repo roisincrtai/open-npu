@@ -27,7 +27,7 @@ FPGA_MODE=download FPGA_FILE=result.bin FPGA_BYTES=65536 make transfer
 
 ## ULX3S fixed bring-up fixture
 
-The [structural top](../../rtl/fpga/ulx3s.sv) connects a RISC-V controller, firmware ROM, a fixed five-descriptor queue, scratch RAM, 64 MAC lanes, vector addition, requantization and output comparison. The scriptable [emulator](../../emulator/README.md) runs other inputs. The board top deliberately uses one repeatable known-answer vector.
+The [structural top](../../rtl/fpga/ulx3s.sv) connects a RISC-V controller, firmware ROM, a fixed five-descriptor queue, scratch RAM, 64 MAC lanes, vector addition, requantization and output comparison. The scriptable [emulator](../../simulator/emulator/README.md) runs other inputs. The board top deliberately uses one repeatable known-answer vector.
 
 `make fpga` compiles the hardware with our [Verilog compiler](../../verilog/README.md) and executes the top through the C++ backend. A clean run takes 295 modeled cycles after reset. A second run flips a stored result bit. A third verifies recovery. The output sequence must be A5, E1, A5 in hexadecimal.
 

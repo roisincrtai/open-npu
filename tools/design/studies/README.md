@@ -9,7 +9,7 @@ Run `make silicon` or open **Process projections** in the separate Design app. T
 | 7 nm | 0.8 GHz | 2 TB/s | 102.4 GOPS | 430.25 µs |
 | 4 nm | 1.2 GHz | 3.2 TB/s | 153.6 GOPS | 286.83 µs |
 
-The 344,201-cycle GEMM includes scratchpad operations and serial data movement. The bandwidth assumption is only used for the separate 208-array roofline. Override these hypothetical inputs with `build/silicon research/workloads.tsv 0.8 2 1.2 3.2`. Process names are scenario labels. [Foundry platform comparisons](https://www.tsmc.com/english/dedicatedFoundry/technology/platform_HPC_tech_advancedTech) cannot establish OpenNPU frequency. Timing, power, area and thermal verification require a target library and routed implementation.
+The 344,201-cycle GEMM includes scratchpad operations and serial data movement. The bandwidth assumption is only used for the separate 208-array roofline. Override these hypothetical inputs with `build/silicon tools/design/studies/workloads.tsv 0.8 2 1.2 3.2`. Process names are scenario labels. [Foundry platform comparisons](https://www.tsmc.com/english/dedicatedFoundry/technology/platform_HPC_tech_advancedTech) cannot establish OpenNPU frequency. Timing, power, area and thermal verification require a target library and routed implementation.
 
 ## Hypothetical BF16 pipeline
 

@@ -1,6 +1,6 @@
 import AppKit
 
-let source = URL(fileURLWithPath: "brand/AppIcon.svg")
+let source = URL(fileURLWithPath: "docs/brand/AppIcon.svg")
 let destination = URL(fileURLWithPath: "build/OpenNPU.iconset")
 try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
 guard let image = NSImage(contentsOf: source) else { fatalError("SVG unavailable") }

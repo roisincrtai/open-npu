@@ -24,7 +24,7 @@ Run `make fpga-rtl` to assemble the ROM and produce `build/fpga/opennpu.sv` loca
 
 ## Top levels
 
-- `opennpu` has one full-duplex peer port, external byte DMA and eight 32-bit descriptor fields. [The command ISA](../specifications/npu-isa/README.md) defines all nine operations. `make peer-test` wires two chips together and checks actual result bytes. The node topology test separately connects 120 pairs of directional links. A complete 15-port physical chip is pending.
+- `opennpu` has one full-duplex peer port, external byte DMA and eight 32-bit descriptor fields. [The command ISA](../docs/specifications/npu-isa/README.md) defines all nine operations. `make peer-test` wires two chips together and checks actual result bytes. The node topology test separately connects 120 pairs of directional links. A complete 15-port physical chip is pending.
 - [evaluation](fpga/evaluation.sv) connects the chip to a [38-bit memory window](memory/external_dma.sv) with 64-bit data, byte masks and acknowledged requests. Set a stable window base and an eight-byte-aligned capacity before issue. Completion waits for the final write response. This is the digital boundary for an external memory adapter.
 - [opennpu_pcie](pcie/endpoint.sv) wraps the chip with a [transaction-layer BAR](pcie/README.md) and four SRAM banks. This standalone top is tested independently of the Virtio transport used by MacVM.
 - [opennpu_board](fpga/opennpu_board.sv) receives the [serial image](fpga/TRANSFER.md) directly on RX. Use `make uart-test` to clock transfers, start the chip and verify the TX response.
@@ -32,4 +32,4 @@ Run `make fpga-rtl` to assemble the ROM and produce `build/fpga/opennpu.sv` loca
 
 ## Compile
 
-`make firmware compile` assembles the control ROM and compiles the ordered [file list](files.f) with a profile and one packed implementation. The native output is a clocked RTL object for verification. The analytical [bandwidth counter](studies/bandwidth_budget.sv) is excluded from that file list. `make fpga-eval` runs the [evaluation suites](../tools/fpga-downloader/README.md). No FPGA bitstream, HBM PHY, PCIe PHY or routed timing result is included.
+`make firmware compile` assembles the control ROM and compiles the ordered [file list](files.f) with a profile and one packed implementation. The native output is a clocked RTL object for verification. The analytical [bandwidth counter](../tools/design/studies/bandwidth_budget.sv) is excluded from that file list. `make fpga-eval` runs the [evaluation suites](../tools/fpga-downloader/README.md). No FPGA bitstream, HBM PHY, PCIe PHY or routed timing result is included.
