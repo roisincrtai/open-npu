@@ -67,3 +67,13 @@ build/npu-emu: $(EMU)/main.cpp $(DEVICE_DEPS)
 soc: build/npu-emu $(SIM)
 	$(PYTHON) -m unittest verification.test_soc -v
 verify: soc
+
+INCLUDES += -Icompiler/src/core -Iruntime/src/core
+RUNTIME := compiler/src/core/projection.cpp runtime/src/core/inference.cpp
+RUNTIME_DEPS := $(DEVICE_DEPS) $(RUNTIME) $(wildcard compiler/src/core/*.hpp runtime/src/core/*.hpp)
+.PHONY: transformer
+build/transformer: benchmarks/src/core/transformer.cpp $(RUNTIME_DEPS)
+	$(CXX) $(CXXFLAGS) -std=c++17 $(INCLUDES) $< $(RUNTIME) $(DEVICE) -o $@
+transformer: build/transformer
+	$(PYTHON) -m unittest verification.test_transformer -v
+verify: transformer
