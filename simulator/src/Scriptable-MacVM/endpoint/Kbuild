@@ -1,2 +1,0 @@
-obj-m += opennpu_host.o
-opennpu_host-y := host.o

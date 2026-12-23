@@ -5,36 +5,6 @@ struct Command: Identifiable {
     let title: String
     let symbol: String
     let detail: String
-    static let all = [
-        .cluster,
-        .verify,
-        .full,
-        .compile,
-        Command(id: "firmware", title: "Firmware ROM", symbol: "memorychip",
-                detail: "Assemble the RV32 monitor and inspect the generated instruction ROM."),
-        .cpu,
-        Command(id: "tile", title: "Tensor tile", symbol: "square.grid.3x3",
-                detail: "Check partial tiles, stalls and integer wraparound."),
-        .soc,
-        .socketTest,
-        .guestTest,
-        .cycles,
-        .transformer,
-        .products,
-        .network,
-        .models,
-        .torchTests,
-        .llm,
-        .modelRun,
-        .budget,
-        .fpga,
-        .transfer,
-        .a100,
-        .h100,
-        .demo,
-        Command(id: "study", title: "Performance study", symbol: "chart.bar",
-                detail: "Inspect throughput and memory bandwidth ceilings.")
-    ]
     static let root: URL = {
         let bundle = Bundle.main.bundleURL
         if bundle.pathExtension == "app" {

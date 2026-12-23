@@ -3,6 +3,7 @@ TORCH_SRC := $(TORCH_DIR)/src/core
 TORCH_FLAGS := -O1 -std=c++17 -isystem $(LIBTORCH)/include -isystem $(LIBTORCH)/include/torch/csrc/api/include -I$(TORCH_SRC)
 TORCH_LIBS := -L$(LIBTORCH)/lib -Wl,-rpath,$(LIBTORCH)/lib -ltorch -ltorch_cpu -lc10 $(RTL_SEARCH)
 build/backend.o: $(TORCH_SRC)/backend.cpp $(TORCH_SRC)/backend.hpp
+	mkdir -p build
 	$(CXX) $(TORCH_FLAGS) -fPIC -c $< -o $@
 build/generate-llm: $(TORCH_SRC)/generate.cpp build/backend.o build/libopennpu.so
 	$(CXX) $(TORCH_FLAGS) $^ $(TORCH_LIBS) -o $@
@@ -24,8 +25,15 @@ llm-data:
 	@set -e; mkdir -p build/models-data/tinystories; cd build/models-data/tinystories; test -f pytorch_model.bin || curl -fLsS 'https://huggingface.co/roneneldan/TinyStories-1M/resolve/77f1b168e219585646439073245fe87e56b3023e/pytorch_model.bin' -o pytorch_model.bin; echo '07f9609ea882b8163ff3b23d40e2b82cb715d409631beb15c84b164f3877dae7  pytorch_model.bin' | $(if $(filter Darwin,$(shell uname)),shasum -a 256,sha256sum) -c -
 llm: build/generate-llm llm-data
 	build/generate-llm $(CHECKPOINT) opennpu-sim
-chip-llm: build/generate-llm llm-data
-	build/generate-llm $(CHECKPOINT) opennpu
+build/libopennpu-chip.so: $(TORCH_SRC)/bridge.cpp driver/linux/include/opennpu.h driver/linux/src/core/submit.hpp driver/linux/include/queue.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -std=c++17 -DOPENNPU_DEVICE_ONLY -fPIC -shared $(INCLUDES) $< -Wl,-soname,libopennpu-chip.so -o $@
+build/chip-llm: $(TORCH_SRC)/generate.cpp build/backend.o build/libopennpu-chip.so
+	$(CXX) $(TORCH_FLAGS) $^ $(TORCH_LIBS) -o $@
+build/npu-model-chip: pytorch/backend/opennpu/src/core/run.cpp build/backend.o build/libopennpu-chip.so
+	$(CXX) $(TORCH_FLAGS) $^ $(TORCH_LIBS) -o $@
+chip-llm: build/chip-llm llm-data
+	build/chip-llm $(CHECKPOINT) opennpu
 torch-env:
 	@test "$$(uname -sm)" = "Darwin arm64" || { echo "Use a native LibTorch directory via LIBTORCH"; exit 1; }
 	mkdir -p build

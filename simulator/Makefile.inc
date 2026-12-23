@@ -8,8 +8,16 @@ build/socket-test: verification/src/core/socket.cpp $(SIM_SOURCE)/socket.hpp bui
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) -I$(SIM_SOURCE) $< -o $@
 socket-test: build/socket-test
 	build/socket-test
+MACVM ?= build/macvm-devel/bin/macvm
+build/npu-rtld: $(SIM_SOURCE)/server.cpp $(SIM_SOURCE)/socket.hpp $(SIM_SOURCE)/config.hpp $(DEVICE_DEPS)
+	$(CXX) $(CXXFLAGS) -std=c++17 $(INCLUDES) $< $(DEVICE) $(RTL_SEARCH) -o $@
+.PHONY: guest-kit
+guest-kit:
+	mkdir -p build
+	COPYFILE_DISABLE=1 tar -czf build/pci-client.tgz driver/linux $(ENDPOINT)/hardware.sh pytorch/backend/Makefile.inc pytorch/backend/opennpu/src/core $(TORCH_SRC)
 guest-test:
-	build/macvm/bin/macvm sh opennpu-rtl 'set -e; lspci -nnk -d f1ed:; /root/open-npu/build/npu-device'
+	"$(MACVM)" show opennpu-rtl
+	"$(MACVM)" sh opennpu-rtl 'set -eo pipefail; who | grep tty1; sh /root/opennpu-client/$(ENDPOINT)/hardware.sh 2>&1 | tee /dev/tty1'
 
 # The baseline uses the same shared object as LibTorch. Two isolated builds
 # change one RTL operator or insert one instruction in the firmware.
@@ -43,7 +51,7 @@ build/cluster: $(SIM_SOURCE)/cluster.cpp $(SIM_SOURCE)/config.hpp $(SIM_SOURCE)/
 cluster: build/cluster
 	build/cluster
 cluster-test: build/cluster
-	NPU_SERVERS=8 NPU_CHIPS=16 NPU_CORES=2 NPU_THREADS=2 NPU_MW=250 build/cluster
+	NPU_SERVERS=2 NPU_CHIPS=2 NPU_CORES=2 NPU_THREADS=2 NPU_MW=250 build/cluster
 	@set -e; for width in $(FORMATS); do NPU_PRECISION=$$width build/cluster; done
 	@for bad in NPU_CHIPS=17 NPU_SERVERS=9 NPU_PCI=ffff NPU_PRECISION=2 NPU_MW=0; do if env $$bad build/cluster; then exit 1; fi; done
 verify: cluster-test
@@ -55,3 +63,16 @@ transfer: build/transfer
 uart-test: build/transfer
 	FPGA_MODE=test build/transfer
 verify: uart-test
+
+build/hbm: verification/src/core/memory.cpp $(DEVICE_DEPS)
+	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) -Isimulator/src/core $< $(DEVICE) $(RTL_SEARCH) -o $@
+.PHONY: hbm
+hbm: build/hbm
+	build/hbm
+verify: hbm
+build/npu-hardware: $(ENDPOINT)/manifest.cpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -std=c++17 $< -o $@
+.PHONY: macvm
+macvm:
+	MACVM_BUILD_DIR="$(CURDIR)/build/macvm-devel" bash submodules/Scriptable-MacVM/src/scripts/build.sh

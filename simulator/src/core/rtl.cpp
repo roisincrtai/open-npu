@@ -1,9 +1,16 @@
 // Port-level driver only. npu_soc is generated from SystemVerilog by npu-vlog.
 #include "system.hpp"
 #include "rtl.hpp"
+#include "hbm.hpp"
 
 namespace npu {
 void Device::run(const Queue& q,Image& host,unsigned stall_period,std::ostream* trace) {
+    clock(q,host,stall_period,trace);
+}
+void Device::run(const Queue& q,HBM& host) { clock(q,host,0,nullptr); }
+
+template<class Memory>
+void Device::clock(const Queue& q,Memory& host,unsigned stall_period,std::ostream* trace) {
     validate(q,host.size());
     if (stall_period==1) throw std::invalid_argument("permanent stall");
     npu_soc dut{};

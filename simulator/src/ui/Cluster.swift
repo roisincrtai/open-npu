@@ -1,13 +1,9 @@
 import SwiftUI
 
-extension Command {
-    static let cluster = Command(id: "cluster", title: "Chip simulator", symbol: "cpu",
-        detail: "Each server runs in a separate process. Cores run INT8 firmware jobs and a selected packed RTL lane. Time and energy use the clock and power assumptions above.")
-}
 
 struct ClusterSettings {
-    var product = "OpenNPU", model = "Micro-8x8", pci = "4e50", precision = "8"
-    var cores = 1, contexts = 1, servers = 1, chips = 1, lanes = 4
+    var product = "OpenNPU", model = "Micro-8x8", pci = "10f0", precision = "8"
+    var cores = 1, contexts = 1, servers = 2, chips = 2, lanes = 4
     var frequency = "100", cap = "2000", active = "250"
     var environment: [String:String] {
         ["NPU_PRODUCT":product,"NPU_MODEL":model,"NPU_PCI":pci,"NPU_PRECISION":precision,
@@ -24,7 +20,7 @@ struct ClusterPanel: View {
             GridRow {
                 field("Product ID", $settings.product)
                 field("Model ID", $settings.model)
-                field("PCI f1ed", $settings.pci)
+                field("PCI 1af4", $settings.pci)
             }
             GridRow {
                 Stepper("Cores  \(settings.cores)", value: $settings.cores, in: 1...32)

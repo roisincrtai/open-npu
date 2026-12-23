@@ -20,7 +20,8 @@ build/hdl-check: verification/src/core/hdl.cpp $(wildcard verilog/src/core/*.cpp
 demo: build/system-test
 	build/system-test demo
 
-study: cycles
+study: build/cycles
+	build/cycles --compare $(MHz)
 
 .PHONY: submodules
 submodules:
@@ -54,13 +55,9 @@ cpu: build/cpu
 	./build/cpu
 
 test: verify
-verify: functional cpu demo study socket-test mutation
+verify: functional cpu demo cycles socket-test mutation
 
-.PHONY: ui
-ui: build/npu build/npu-vlog
-build/npu: $(wildcard */src/ui/*.swift pytorch/backend/*/src/ui/*.swift)
-	mkdir -p build
-	swiftc -module-cache-path build/swift-cache -parse-as-library $^ -o $@
+include workbench/Makefile.inc
 
 .PHONY: tile
 build/tile: verification/src/core/tile.cpp emulator/src/core/tile.hpp build/rtl.hpp
@@ -80,7 +77,7 @@ else
 RTL_INSTALL := -Wl,-soname,libopennpu-rtl.so
 RTL_SEARCH := -Wl,-rpath,'$$ORIGIN'
 endif
-$(DEVICE): $(RTL_CORE) $(EMU)/system.hpp build/rtl.hpp
+$(DEVICE): simulator/src/core/hbm.hpp $(RTL_CORE) $(EMU)/system.hpp driver/linux/include/queue.hpp build/rtl.hpp
 	$(CXX) $(CXXFLAGS) -std=c++17 -fPIC -shared $(INCLUDES) $(RTL_INSTALL) $(RTL_CORE) -o $@
 DEVICE_DEPS := $(DEVICE) $(wildcard $(EMU)/*.hpp firmware/src/core/*.hpp) build/rtl.hpp
 build/npu-emu: $(EMU)/main.cpp $(DEVICE_DEPS)
@@ -140,15 +137,6 @@ build/board: fpga/src/core/selftest.cpp build/rtl.hpp
 fpga: build/board
 	./build/board
 verify: fpga
-
-ui: build/Open-NPU.app/Contents/MacOS/npu
-build/Open-NPU.app/Contents/MacOS/npu: build/npu workbench/Info.plist build/OpenNPU.icns
-	mkdir -p $(@D)
-	cp workbench/Info.plist build/Open-NPU.app/Contents/
-	mkdir -p build/Open-NPU.app/Contents/Resources
-	cp build/OpenNPU.icns build/Open-NPU.app/Contents/Resources/
-	cp build/npu $@
-	codesign --force --sign - build/Open-NPU.app
 
 build/OpenNPU.icns: brand/AppIcon.svg workbench/Icon.swift
 	mkdir -p build

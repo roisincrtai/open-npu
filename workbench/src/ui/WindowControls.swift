@@ -6,6 +6,11 @@ struct WindowControls: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             guard let window else { return }
+            if let url = Bundle.main.url(forResource: "OpenNPU", withExtension: "icns"),
+               let image = NSImage(contentsOf: url) {
+                NSApp.applicationIconImage = image
+                NSApp.dockTile.display()
+            }
             window.styleMask.formUnion([.titled, .closable, .miniaturizable, .resizable])
             window.titleVisibility = .visible
             window.collectionBehavior.insert(.fullScreenPrimary)
@@ -28,4 +33,17 @@ struct WindowControls: NSViewRepresentable {
     }
     func makeNSView(context: Context) -> Host { Host() }
     func updateNSView(_ view: Host, context: Context) {}
+}
+
+struct Wordmark: View {
+    @Environment(\.colorScheme) var appearance
+    var body: some View {
+        let name = appearance == .dark ? "OpenNPU-dark" : "OpenNPU"
+        if let url = Bundle.main.url(forResource: name, withExtension: "svg"),
+           let image = NSImage(contentsOf: url) {
+            Image(nsImage: image).resizable().scaledToFit().frame(width: 149)
+                .accessibilityLabel("OpenNPU").padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 19)
+        }
+    }
 }

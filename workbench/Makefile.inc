@@ -1,0 +1,34 @@
+# Each tool has its own Swift source list and bundle. Only the simulator
+# carries hardware providers, compiled RTL and fabric simulation binaries.
+UI_COMMON := workbench/src/ui/WindowControls.swift
+TOOL_SHELL := $(UI_COMMON) workbench/src/ui/ToolApp.swift workbench/src/ui/Commands.swift
+BRAND := build/OpenNPU.icns $(wildcard brand/*.svg) workbench/Info.plist
+.PHONY: ui simulator-ui compiler-ui verification-ui test-ui fpga-ui design-ui
+ui: build/npu simulator-ui compiler-ui verification-ui test-ui fpga-ui design-ui
+
+build/npu: workbench/src/core/cli.cpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -std=c++17 $< -o $@
+
+simulator-ui: build/Open-NPU.app/Contents/MacOS/npu
+build/Open-NPU.app/Contents/MacOS/npu: $(wildcard simulator/src/ui/*.swift) $(UI_COMMON) $(BRAND) build/npu-rtld build/npu-hardware build/cluster build/libopennpu-rtl.so
+	mkdir -p $(@D)
+	swiftc -module-cache-path build/swift-cache -parse-as-library $(filter %.swift,$^) -o $@
+	cp build/npu-rtld build/npu-hardware build/cluster build/libopennpu-rtl.so $(@D)/
+	codesign --force --sign - $(@D)/libopennpu-rtl.so $(@D)/npu-rtld $(@D)/npu-hardware $(@D)/cluster
+	sh workbench/bundle.sh build/Open-NPU.app Simulator
+
+compiler-ui: build/Compiler.app/Contents/MacOS/npu build/npu-vlog
+verification-ui: build/Verification.app/Contents/MacOS/npu
+test-ui: build/Tests.app/Contents/MacOS/npu
+fpga-ui: build/FPGA.app/Contents/MacOS/npu
+design-ui: build/Design.app/Contents/MacOS/npu
+build/Compiler.app/Contents/MacOS/npu: $(wildcard verilog/src/ui/*.swift products/src/ui/*.swift)
+build/Verification.app/Contents/MacOS/npu: $(wildcard verification/src/ui/*.swift emulator/src/ui/*.swift runtime/src/ui/*.swift open-link/src/ui/*.swift)
+build/Tests.app/Contents/MacOS/npu: $(wildcard testing/src/ui/*.swift)
+build/FPGA.app/Contents/MacOS/npu: $(wildcard fpga/src/ui/*.swift)
+build/Design.app/Contents/MacOS/npu: $(wildcard asic/src/ui/*.swift)
+build/%.app/Contents/MacOS/npu: $(TOOL_SHELL) $(BRAND) workbench/bundle.sh
+	mkdir -p $(@D)
+	swiftc -module-cache-path build/swift-cache -parse-as-library -D$(shell echo $* | tr a-z A-Z) $(filter %.swift,$^) -o $@
+	sh workbench/bundle.sh build/$*.app $*

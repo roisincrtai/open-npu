@@ -3,7 +3,7 @@
   <img src="brand/OpenNPU.svg" alt="OpenNPU" width="410">
 </picture>
 
-We launched this project to challenge the rise of an **AI oligarchy** dominated by NVIDIA and Anthropic. Our mission is to democratize AI computing by developing an open-source NPU/GPU, with the initial goal of matching the performance of NVIDIA’s A100 and H100 GPUs.
+We launched this project to challenge the rise of an **AI oligarchy** dominated by NVIDIA and Anthropic. Our mission is to democratize AI computing by developing an open-source NPU/GPU, with the initial goal of rivaling NVIDIA’s H200 GPU, Huawei’s Ascend NPUs, and Google’s TPUs.
 
 **v3.0 adds 64- and 208-cluster scaling studies and PyTorch inference to the emulator-verified v1.0 reference.** Open-NPU combines an independently implemented RISC-V controller, a queue-driven 8 × 8 INT8 tile and a 128 KiB scratchpad. The ULX3S self-test runs as RTL in our own compiler and emulator. FPGA mapping and board verification, ASIC physical design and measured GPU comparisons remain pending.
 

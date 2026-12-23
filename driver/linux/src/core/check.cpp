@@ -6,7 +6,9 @@ int main(int argc,char** argv) {
     if(fd<0) { perror("open"); return 1; }
     onpu_identity id{};
     if(ioctl(fd,ONPU_IDENTIFY,&id)) { perror("identify"); return 1; }
-    std::cout<<"product="<<id.product<<" model="<<id.model<<std::endl;
+    uint32_t gb=0;
+    if(ioctl(fd,ONPU_HBM,&gb)) { perror("HBM"); return 1; }
+    std::cout<<"product="<<id.product<<" model="<<id.model<<" HBM="<<gb<<" GB"<<std::endl;
     if(argc>1) assert(std::string(id.model)==argv[1]);
     onpu_job bad{};
     assert(ioctl(fd,ONPU_SUBMIT,&bad)==-1 && errno==EINVAL);

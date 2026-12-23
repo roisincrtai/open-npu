@@ -6,5 +6,5 @@ extension Command {
     static let guestTest = Command(id: "guest-test", title: "Linux PCIe", symbol: "cable.connector",
         detail: "Check enumeration and submit a test job in the running opennpu-rtl guest.")
     static let cycles = Command(id: "cycles", title: "RTL performance", symbol: "speedometer",
-        detail: "Compare measured device cycles at an assumed 100 MHz against ideal dense INT8 A100 and H100 bounds.")
+        detail: "Inspect RTL cycle counts, data movement and throughput at an assumed clock of 100 MHz.")
 }

@@ -1,4 +1,6 @@
+#include "system.hpp"
 #include "config.hpp"
+#include "hbm.hpp"
 #include "precision.hpp"
 #include "network.hpp"
 #include "submit.hpp"
@@ -34,6 +36,7 @@ static void verify_pci(const Config& cfg,unsigned slot) {
 
 static Result chip(const Config& cfg,unsigned slot) {
     Result r;
+    npu::HBM memory(cfg.gb,cfg.id.model,cfg.driver);
     if(cfg.driver) verify_pci(cfg,slot);
     // Each queue context has its own image. Cores operate independently.
     // Time-slice the per-chip power budget by stretching elapsed cycles.
@@ -50,7 +53,10 @@ static Result chip(const Config& cfg,unsigned slot) {
                     throw std::system_error(error,std::generic_category(),"PCI submission");
             } else {
                 npu::Device device;
-                device.run(q,image);
+                memory.window(memory.capacity-4,4);
+                for(unsigned i=0;i<4;++i) memory.at(i)=image[i];
+                device.run(q,memory);
+                for(unsigned i=0;i<4;++i) image[i]=memory.at(i);
                 duration=device.cycles;
                 r.steps+=device.steps;
             }
@@ -142,8 +148,8 @@ int main() try {
     if(expected!=delivered || net.local!=count*(cfg.chips-1) ||
        net.remote!=(cfg.servers>1?count:0)) throw std::runtime_error("lost frame");
     double total=elapsed+net.cycles;
-    std::cout<<cfg.id.product<<" / "<<cfg.id.model<<"   PCI f1ed:"<<std::hex<<cfg.pci<<std::dec
-        <<"   transport="<<(cfg.driver?"PCI":"local")<<"\n"
+    std::cout<<cfg.id.product<<" / "<<cfg.id.model<<"   PCI 1af4:"<<std::hex<<cfg.pci<<std::dec
+        <<"   HBM "<<cfg.gb<<" GB   transport="<<(cfg.driver?"PCI":"local")<<"\n"
         <<"Servers "<<cfg.servers<<"   Chips "<<count<<"   Cores/chip "<<cfg.cores
         <<"   Contexts/core "<<cfg.threads<<"   Packed precision "<<cfg.precision<<"\n"
         <<"Full mesh pairs "<<net.pairs()<<"   open-link frames "<<net.local

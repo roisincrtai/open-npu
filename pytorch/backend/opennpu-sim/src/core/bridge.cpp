@@ -1,5 +1,7 @@
 #include <algorithm>
+#ifndef OPENNPU_DEVICE_ONLY
 #include "system.hpp"
+#endif
 #include "submit.hpp"
 
 // C ABI for contiguous row-major signed bytes. Return raw INT32 results so
@@ -8,7 +10,11 @@ extern "C" int opennpu_mm(const int8_t* lhs,const int8_t* rhs,int32_t* output,
                           uint32_t m,uint32_t k,uint32_t n,int clocked,uint64_t* stats) {
     if (!lhs || !rhs || !output || !stats || !m || !n || !k) return 1;
     try {
+#ifdef OPENNPU_DEVICE_ONLY
+        if (clocked) return -ENOTSUP;
+#else
         npu::Device device;
+#endif
         stats[0]=stats[1]=0;
         for (size_t i=0;i<m;i+=64) for (size_t j=0;j<n;j+=128) {
             uint32_t rows=std::min<size_t>(64,m-i), cols=std::min<size_t>(128,n-j);
@@ -23,10 +29,13 @@ extern "C" int opennpu_mm(const int8_t* lhs,const int8_t* rhs,int32_t* output,
                 for (uint32_t t=0;t<depth;++t)
                     std::copy_n(rhs+(r+t)*n+j,cols,host.begin()+b+t*cols);
                 npu::Queue queue={{1,0,0,0,bytes},{3,acc,0,b,rows,cols,depth},{2,0,acc,0,size}};
+#ifndef OPENNPU_DEVICE_ONLY
                 if (clocked) {
                     device.run(queue,host);
                     stats[0]+=device.cycles;
-                } else {
+                } else
+#endif
+                {
                     uint64_t cycles=0;
                     if (int status=npu::submit_chip(queue,host,cycles)) return -status;
                     stats[0]+=cycles;
