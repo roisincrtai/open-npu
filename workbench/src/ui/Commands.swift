@@ -14,6 +14,7 @@ struct Command: Identifiable {
         .soc,
         .transformer,
         .products,
+        .network,
         .demo,
         Command(id: "study", title: "Performance study", symbol: "chart.bar",
                 detail: "Inspect throughput and memory bandwidth ceilings.")

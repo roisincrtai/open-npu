@@ -78,3 +78,12 @@ transformer: build/transformer
 	$(PYTHON) -m unittest verification.test_transformer -v
 verify: transformer
 include products/Makefile.inc
+
+INCLUDES += -Iopen-link/src/core -Iopen-switch/src/core
+FABRIC := open-switch/src/core/network.cpp
+.PHONY: network
+build/network: verification/src/core/network.cpp $(RUNTIME_DEPS) $(FABRIC) open-link/src/core/channel.hpp open-switch/src/core/network.hpp
+	$(CXX) $(CXXFLAGS) -std=c++17 $(INCLUDES) $< $(FABRIC) $(RUNTIME) $(DEVICE) -o $@
+network: build/network
+	./build/network
+verify: network
