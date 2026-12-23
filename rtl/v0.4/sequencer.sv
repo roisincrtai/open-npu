@@ -11,6 +11,7 @@ module sequencer (
     input wire [31:0] m,
     input wire [31:0] n,
     input wire [31:0] k,
+    output logic [3:0] state,
     output wire done,
     output wire [31:0] host_addr,
     output wire [31:0] read_addr,
@@ -27,7 +28,6 @@ module sequencer (
     output wire [5:0] lane
 );
     // 0 idle, 1 DMA, 2 clear, 3 gather, 4 MAC, 5 drain, 6 lhs, 7 add, 8 convert
-    logic [3:0] state;
     logic [31:0] i;
     logic [31:0] j;
     logic [31:0] t;

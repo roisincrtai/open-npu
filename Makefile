@@ -1,30 +1,38 @@
-PYTHON ?= python3
 CXX ?= c++
 CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic
-SIM := build/open-npu
+REFERENCE := build/reference
 
 .PHONY: all test demo study
-all: $(SIM) build/npu-emu build/npu-vlog
+all: $(REFERENCE) build/npu-emu build/npu-vlog
 
-$(SIM): simulator/src/core/main.cpp simulator/src/core/functional.hpp
+$(REFERENCE): verification/reference/cpp/main.cpp verification/reference/cpp/functional.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $< -o $@
 
 .PHONY: functional
-functional: $(SIM) build/npu-vlog
-	$(PYTHON) -m unittest discover -s verification/functional -v
+functional: $(REFERENCE) build/npu-vlog build/hdl-check soc
+	sh tools/submodules.sh
+	build/hdl-check
+build/hdl-check: verification/src/core/hdl.cpp $(wildcard verilog/src/core/*.cpp verilog/src/core/*.hpp)
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 -Iverilog/src/core $(filter-out verilog/src/core/main.cpp,$(filter %.cpp,$^)) -o $@
 
-demo: $(SIM)
-	$(PYTHON) -m benchmarks.projection
+demo: build/system-test
+	build/system-test demo
 
-study:
-	$(PYTHON) -m research.scaling
+study: cycles
 
 .PHONY: submodules
 submodules:
-	$(PYTHON) tools/submodules.py --setup
+	sh tools/submodules.sh --setup
 
-RTL := $(sort $(wildcard rtl/v*/*.sv))
+build/npu-as: firmware/src/core/assemble.cpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -std=c++17 $< -o $@
+build/monitor.sv: firmware/src/core/monitor.S build/npu-as
+	build/npu-as < $< > $@.tmp
+	mv $@.tmp $@
+RTL := build/monitor.sv $(sort $(wildcard rtl/v*/*.sv))
 .PHONY: compile cpu verify
 compile: build/rtl.hpp
 build/npu-vlog: $(wildcard verilog/src/core/*.cpp verilog/src/core/*.hpp)
@@ -43,7 +51,7 @@ cpu: build/cpu
 	./build/cpu
 
 test: verify
-verify: functional cpu demo study
+verify: functional cpu demo study socket-test mutation
 
 .PHONY: ui
 ui: build/npu build/npu-vlog
@@ -59,15 +67,27 @@ tile: build/tile
 verify: tile
 
 EMU := emulator/src/core
-INCLUDES := -Ibuild -I$(EMU) -Ifirmware/src/core
-DEVICE := $(EMU)/system.cpp $(EMU)/validate.cpp
+INCLUDES := -Idriver/linux/include -Idriver/linux/src/core -Ibuild -I$(EMU) -Ifirmware/src/core
+RTL_CORE := simulator/src/core/rtl.cpp $(EMU)/validate.cpp
+DEVICE := build/libopennpu-rtl.so
+ifeq ($(shell uname),Darwin)
+RTL_INSTALL := -Wl,-install_name,@rpath/libopennpu-rtl.so
+RTL_SEARCH := -Wl,-rpath,@loader_path
+else
+RTL_INSTALL := -Wl,-soname,libopennpu-rtl.so
+RTL_SEARCH := -Wl,-rpath,'$$ORIGIN'
+endif
+$(DEVICE): $(RTL_CORE) $(EMU)/system.hpp build/rtl.hpp
+	$(CXX) $(CXXFLAGS) -std=c++17 -fPIC -shared $(INCLUDES) $(RTL_INSTALL) $(RTL_CORE) -o $@
 DEVICE_DEPS := $(DEVICE) $(wildcard $(EMU)/*.hpp firmware/src/core/*.hpp) build/rtl.hpp
 build/npu-emu: $(EMU)/main.cpp $(DEVICE_DEPS)
-	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) $< $(DEVICE) -o $@
+	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) $< $(DEVICE) $(RTL_SEARCH) -o $@
 
 .PHONY: soc
-soc: build/npu-emu $(SIM)
-	$(PYTHON) -m unittest verification.test_soc -v
+soc: build/npu-emu build/system-test
+	build/system-test
+build/system-test: verification/src/core/system.cpp verification/reference/cpp/functional.hpp compiler/src/core/projection.cpp $(DEVICE_DEPS)
+	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) $< compiler/src/core/projection.cpp $(DEVICE) $(RTL_SEARCH) -o $@
 verify: soc
 
 INCLUDES += -Icompiler/src/core -Iruntime/src/core
@@ -75,9 +95,10 @@ RUNTIME := compiler/src/core/projection.cpp runtime/src/core/inference.cpp
 RUNTIME_DEPS := $(DEVICE_DEPS) $(RUNTIME) $(wildcard compiler/src/core/*.hpp runtime/src/core/*.hpp)
 .PHONY: transformer
 build/transformer: benchmarks/src/core/transformer.cpp $(RUNTIME_DEPS)
-	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) $< $(RUNTIME) $(DEVICE) -o $@
+	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) $< $(RUNTIME) $(DEVICE) $(RTL_SEARCH) -o $@
 transformer: build/transformer
-	$(PYTHON) -m unittest verification.test_transformer -v
+	build/transformer >build/transformer.txt
+	diff -u verification/reference/vectors/transformer.txt build/transformer.txt
 verify: transformer
 include products/Makefile.inc
 
@@ -85,16 +106,20 @@ INCLUDES += -Iopen-link/src/core -Iopen-switch/src/core
 FABRIC := open-switch/src/core/network.cpp
 .PHONY: network
 build/network: verification/src/core/network.cpp $(RUNTIME_DEPS) $(FABRIC) open-link/src/core/channel.hpp open-switch/src/core/network.hpp
-	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) $< $(FABRIC) $(RUNTIME) $(DEVICE) -o $@
+	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) $< $(FABRIC) $(RUNTIME) $(DEVICE) $(RTL_SEARCH) -o $@
 network: build/network
 	./build/network
 verify: network
 
 .PHONY: miira
 build/miira-xs: miira/src/core/fixture.cpp miira/src/core/lattice.hpp $(RUNTIME_DEPS)
-	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) $< $(RUNTIME) $(DEVICE) -o $@
-miira: build/miira-xs
-	$(PYTHON) -m unittest verification.test_miira -v
+	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) $< $(RUNTIME) $(DEVICE) $(RTL_SEARCH) -o $@
+build/tokenizer: verification/src/core/tokenizer.cpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $< -o $@
+miira: build/miira-xs build/tokenizer
+	build/tokenizer
+	build/miira-xs 512 1024 32 16 2 4841 45 6126
 verify: miira
 
 .PHONY: budget
@@ -103,7 +128,7 @@ build/budget: asic/src/core/main.cpp asic/src/core/budget.hpp
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $< -o $@
 budget: build/budget
 	./build/budget
-	$(PYTHON) -m unittest verification.test_budget -v
+	@for v in 0 -1 nan 1.1; do if build/budget 64 64 1 2 400 600 $v > /dev/null 2>&1; then exit 1; fi; done
 verify: budget
 
 .PHONY: fpga
@@ -129,9 +154,10 @@ build/OpenNPU.icns: brand/AppIcon.svg workbench/Icon.swift
 
 .PHONY: models
 build/models: verification/src/core/models.cpp $(RUNTIME_DEPS)
-	$(CXX) $(CXXFLAGS) -std=c++17 $(INCLUDES) $< $(RUNTIME) $(DEVICE) -o $@
+	$(CXX) $(CXXFLAGS) -std=c++17 $(INCLUDES) $< $(RUNTIME) $(DEVICE) $(RTL_SEARCH) -o $@
 models: build/models miira
-	$(PYTHON) -m unittest verification.test_models -v
+	build/models >build/models.txt
+	diff -u verification/reference/vectors/models.txt build/models.txt
 verify: models
 
 .PHONY: a100
@@ -139,7 +165,6 @@ build/a100: asic/src/core/compare.cpp asic/src/core/schedule.hpp asic/src/core/b
 	$(CXX) $(CXXFLAGS) -std=c++17 -Ibuild $< -o $@
 a100: build/a100
 	./build/a100
-	$(PYTHON) -m unittest verification.test_schedule.SchedulingTests.test_a100 -v
 verify: a100
 
 .PHONY: h100
@@ -147,7 +172,6 @@ build/h100: asic/src/core/compare.cpp asic/src/core/schedule.hpp asic/src/core/b
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 -DPROFILE_H -Ibuild $< -o $@
 h100: build/h100
 	./build/h100
-	$(PYTHON) -m unittest verification.test_schedule.SchedulingTests.test_h100 -v
 verify: h100
 
 .PHONY: report
@@ -157,23 +181,9 @@ report:
 	cp build/techreport/main.pdf latex/techreport/OpenNPU.pdf
 
 TORCH_DIR := pytorch/backend/opennpu-sim
-TORCH_PYTHON ?= $(if $(wildcard build/venv/bin/python),build/venv/bin/python,$(PYTHON))
 .PHONY: torch torch-test
-build/libopennpu.so: $(TORCH_DIR)/src/core/bridge.cpp $(DEVICE_DEPS) simulator/src/core/functional.hpp
-	$(CXX) $(CXXFLAGS) -std=c++17 -fPIC -shared $(INCLUDES) -Isimulator/src/core $< $(DEVICE) -o $@
-torch: build/libopennpu.so
-torch-test: torch
-	PYTHONPATH=$(TORCH_DIR) $(TORCH_PYTHON) -m unittest discover -s $(TORCH_DIR)/tests -v
-
-CHECKPOINT ?= build/models-data/tinystories
-.PHONY: llm
-llm: torch
-	$(TORCH_PYTHON) $(TORCH_DIR)/generate.py "$(CHECKPOINT)"
-
-.PHONY: torch-env llm-data full-test
-torch-env:
-	uv venv --allow-existing --python 3.13 build/venv
-	uv pip install --python build/venv/bin/python -r $(TORCH_DIR)/requirements.txt
-llm-data:
-	$(PYTHON) $(TORCH_DIR)/fetch_fixture.py
-full-test: verify torch-test llm
+build/libopennpu.so: $(TORCH_DIR)/src/core/bridge.cpp $(DEVICE_DEPS) driver/linux/include/opennpu.h driver/linux/src/core/submit.hpp
+	$(CXX) $(CXXFLAGS) -std=c++17 -fPIC -shared $(INCLUDES) $< $(DEVICE) $(RTL_SEARCH) -o $@
+include pytorch/backend/Makefile.inc
+include driver/linux/Makefile.inc
+include simulator/Makefile.inc

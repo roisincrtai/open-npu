@@ -4,3 +4,9 @@
 [submodule "submodules/preprint-latex-template"]
 	path = submodules/preprint-latex-template
 	url = https://github.com/roisincrtai/preprint-latex-template.git
+[submodule "submodules/Scriptable-MacVM"]
+	path = submodules/Scriptable-MacVM
+	url = https://github.com/roisincrtai/Scriptable-MacVM.git
+[submodule "submodules/tiny-lua"]
+	path = submodules/tiny-lua
+	url = https://github.com/roisincrtai/tiny-lua

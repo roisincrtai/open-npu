@@ -21,12 +21,19 @@ int main() {
     for (Work w: {Work{1,4096,4096},{32,4096,4096},{512,4096,4096},
                   {3,1024,512},{65,129,33},{1024,4096,4096}}) {
         auto result=schedule(w,design.clusters);
+        unsigned tiles=((w.m+63)/64)*((w.n+63)/64);
+        unsigned c=design.clusters;
+        uint64_t expected=(tiles-1)/c*std::max(c,w.k)+(tiles-1)%c+w.k;
+        if(result.tiles!=tiles || result.compute_cycles!=expected || result.busy!=std::min(c,tiles))
+            throw std::logic_error("schedule disagrees with closed form");
         double compute=result.compute_cycles/(design.ghz*1000);
 #ifdef PROFILE_H
         double memory=service(w.bytes())/(design.ghz*1000);
 #else
         double memory=w.bytes()/(design.bandwidth_tb*1e6);
 #endif
+        if(std::abs(memory-std::ceil(double((w.bytes()+4095)/4096)*768/625)/1200)>1e-8 && c==208)
+            throw std::logic_error("burst estimate");
         double latency=std::max(compute,memory);
         double gpu=std::max(w.ops()/(gpu_tops*1e6),w.bytes()/(gpu_tb*1e6));
         std::cout << w.m << ',' << w.n << ',' << w.k << ',' << result.tiles << ','

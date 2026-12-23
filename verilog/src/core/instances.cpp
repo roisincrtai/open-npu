@@ -20,13 +20,17 @@ void Module::instantiate(const string& type,const string& id,string ports_text) 
         const auto& p=child.at(port);
         if (p.width!=nets.at(net).width || nets.at(net).depth)
             throw std::invalid_argument("port width mismatch "+id+"."+port);
-        if (p.kind=="input wire") comb.push_back(id+"."+port+" = "+net+";");
+        if (p.kind=="input wire") {
+            read_net(net);
+            comb.push_back(id+"."+port+" = "+net+";");
+        }
         else outputs.push_back(net+" = "+id+"."+port+";");
         ports_text=m.suffix();
     }
     if (child.size()!=connected.size()) throw std::invalid_argument("missing connection "+id);
     instances[id]=type;
     comb.push_back(id+".eval();");
+    for (const auto& stmt:outputs) driven.insert(stmt.substr(0,stmt.find(' ')));
     comb.insert(comb.end(),outputs.begin(),outputs.end());
     commit.push_back(id+".edge();");
 }

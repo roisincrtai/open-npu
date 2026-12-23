@@ -33,6 +33,7 @@ void Module::assign(const string& target, const string& value) {
     if (net.kind != "wire" && net.kind != "output wire")
         throw std::invalid_argument("invalid wire " + target);
     comb.push_back(target + " = (" + expression(value) + ") & " + mask(net.width) + ";");
+    driven.insert(target);
 }
 
 void Module::parse(string line) {
@@ -88,7 +89,7 @@ void Module::parse(string line) {
 
 string Module::emit() const {
     std::ostringstream out;
-    out << "#include <array>\n#include <cstdint>\nstruct " << name << " {\n";
+    out << "#include <array>\n#include <cstdint>\n#include <stdexcept>\nstruct " << name << " {\n";
     for (const auto& [id,net] : nets) {
         string type = net.width > 32 ? "uint64_t" : "uint32_t";
         if (net.depth) type = "std::array<"+type+","+std::to_string(net.depth)+">";
@@ -96,11 +97,17 @@ string Module::emit() const {
     }
     for (const auto& [id,type]:instances) out << "    " << type << " " << id << "{};\n";
     out << "    void eval() {\n";
-    if (!instances.empty()) {
-        out << "        for (unsigned settle=0;settle<" << instances.size()+2 << ";++settle) {\n";
+    if (!feedback.empty()) {
+        out << "        for (unsigned settle=0;;++settle) {\n";
+        for (auto& id:feedback) out << "        auto prev_" << id << " = " << id << ";\n";
     }
     for (const auto& line : comb) out << "        " << line << "\n";
-    if (!instances.empty()) out << "        }\n";
+    if (!feedback.empty()) {
+        out << "        if (true";
+        for (auto& id:feedback) out << " && prev_" << id << "==" << id;
+        out << ") break;\n        if (settle>" << comb.size()
+            << ") throw std::runtime_error(\"unstable combinational feedback\");\n        }\n";
+    }
     out << "    }\n    void edge() {\n";
     for (const auto& line : sample) out << "        " << line << "\n";
     for (const auto& line : commit) out << "        " << line << "\n";

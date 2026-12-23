@@ -13,6 +13,9 @@ struct Command: Identifiable {
         Command(id: "tile", title: "Tensor tile", symbol: "square.grid.3x3",
                 detail: "Check partial tiles, stalls and integer wraparound."),
         .soc,
+        .socketTest,
+        .guestTest,
+        .cycles,
         .transformer,
         .products,
         .network,
@@ -50,6 +53,10 @@ struct Command: Identifiable {
         }
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + (env["PATH"] ?? "/usr/bin:/bin")
+        if id == "socket-test" && files.count == 2 {
+            env["NPU_PRODUCT"] = files[0]
+            env["NPU_MODEL"] = files[1]
+        }
         process.environment = env
         return process
     }

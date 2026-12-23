@@ -1,0 +1,2 @@
+obj-m += opennpu.o
+opennpu-y := driver.o

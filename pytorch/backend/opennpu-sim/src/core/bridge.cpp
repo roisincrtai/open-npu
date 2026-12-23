@@ -1,5 +1,6 @@
+#include <algorithm>
 #include "system.hpp"
-#include "functional.hpp"
+#include "submit.hpp"
 
 // C ABI for contiguous row-major signed bytes. Return raw INT32 results so
 // the host can apply each row and column's floating-point scale exactly once.
@@ -26,13 +27,13 @@ extern "C" int opennpu_mm(const int8_t* lhs,const int8_t* rhs,int32_t* output,
                     device.run(queue,host);
                     stats[0]+=device.cycles;
                 } else {
-                    Bytes local(131072), encoded(96);
-                    for (size_t cmd=0;cmd<3;++cmd) for (size_t w=0;w<8;++w)
-                        put_word(encoded,cmd*32+w*4,queue[cmd][w]);
-                    for (size_t pos=0;pos<96;pos+=32) execute(encoded,pos,host,local);
+                    uint64_t cycles=0;
+                    if (int status=npu::submit_chip(queue,host,cycles)) return -status;
+                    stats[0]+=cycles;
                 }
                 ++stats[1];
-                for (size_t p=0;p<sums.size();++p) sums[p]+=word(host,4*p);
+                for (size_t p=0;p<sums.size();++p) for (unsigned byte=0;byte<4;++byte)
+                    sums[p]+=uint32_t(host[4*p+byte])<<(8*byte);
             }
             for (size_t u=0;u<rows;++u) for (size_t v=0;v<cols;++v) {
                 auto x=sums[u*cols+v];

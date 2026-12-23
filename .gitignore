@@ -1,8 +1,5 @@
 /build/
-__pycache__/
-*.py[cod]
 .DS_Store
-/.venv/
 /obj_dir/
 *.vcd
 *.fst
@@ -10,9 +7,6 @@ __pycache__/
 *.bit
 *.config.tmp
 *.svf
-.pytest_cache/
-.coverage
-*.egg-info/
 .vscode/
 .idea/
 *.safetensors
@@ -23,3 +17,5 @@ __pycache__/
 *.weights
 /pytorch/backend/*/build/
 /pytorch/backend/*/dist/
+__pycache__/
+*.pyc

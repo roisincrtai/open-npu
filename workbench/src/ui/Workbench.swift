@@ -22,11 +22,15 @@ struct Workbench: App {
     }
 
     var body: some Scene {
-        Window("Open-NPU", id: "workbench") { Console().frame(minWidth: 900, minHeight: 610) }
+        Window("Open-NPU", id: "workbench") { Console().frame(minWidth: 900, minHeight: 610).background(WindowControls()) }
+            .windowStyle(.titleBar)
+            .windowToolbarStyle(.expanded)
     }
 }
 
 struct Console: View {
+    @State private var productID = "OpenNPU"
+    @State private var modelID = "Micro-8x8"
     @State private var precision = "All"
     @State private var files: [String] = []
     @State private var selected: String? = "verify"
@@ -65,6 +69,14 @@ struct Console: View {
                             ForEach(["All", "1", "1.58", "4", "8", "16", "32"], id: \.self) { Text($0) }
                         }.pickerStyle(.segmented).disabled(running != nil)
                     }
+                    if action.id == "socket-test" {
+                        HStack {
+                            Text("Product ID")
+                            TextField("OpenNPU", text: $productID)
+                            Text("Model ID")
+                            TextField("Micro-8x8", text: $modelID)
+                        }.textFieldStyle(.roundedBorder).disabled(running != nil)
+                    }
                     Text(action.detail).foregroundStyle(.secondary)
                     ScrollView([.vertical, .horizontal]) {
                         Text(logs[action.id] ?? "$ build/npu " + action.id)
@@ -81,7 +93,7 @@ struct Console: View {
         running = command.id
         results[command.id] = nil
         logs[command.id] = "$ build/npu " + command.id + "\n"
-        let inputs = command.id == "products" ? (precision == "All" ? [] : [precision]) : files
+        let inputs = command.id == "socket-test" ? [productID, modelID] : command.id == "products" ? (precision == "All" ? [] : [precision]) : files
         DispatchQueue.global().async {
             let process = command.task(files: inputs)
             let pipe = Pipe()
@@ -106,7 +118,7 @@ struct Console: View {
                     try output.write(to: Command.root.appendingPathComponent(path), options: .atomic)
                     let text = String(decoding: output, as: UTF8.self)
                     let rows = text.split(separator: "\n").filter {
-                        $0.hasPrefix("Ran ") || $0.hasPrefix("ULX3S RTL") || $0.hasPrefix("Packed ") ||
+                        $0.hasPrefix("PASS ") || $0.hasPrefix("ULX3S RTL") || $0.hasPrefix("Packed ") ||
                         $0.hasPrefix("open-link ") || $0.hasPrefix("FAILED")
                     }.joined(separator: "\n")
                     DispatchQueue.main.async {

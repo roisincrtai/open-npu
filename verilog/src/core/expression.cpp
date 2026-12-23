@@ -5,7 +5,7 @@
 namespace hdl {
 // Only unsigned operations are part of this dialect. Parenthesize mixed
 // precedence expressions. Array accesses are checked by the emulator.
-string Module::expression(string text) const {
+string Module::expression(string text) {
     static const std::regex token(R"(\s*([0-9]+'[hdb][0-9a-fA-F]+|[0-9]+|[A-Za-z_]\w*|<<|>>|==|!=|<=|>=|&&|\|\||[()!~+*/%&|^?:<>\[\]-]))");
     static const std::regex select(R"(\[([0-9]+)(?::([0-9]+))?\])");
     string out;
@@ -26,6 +26,7 @@ string Module::expression(string text) const {
             t = std::to_string(n) + (bits > 32 ? "ull" : "u");
         } else if (isalpha(t.front()) || t.front() == '_') {
             if (!nets.count(t)) throw std::invalid_argument("unknown net " + t);
+            read_net(t);
             const auto& net = nets.at(t);
             if (net.depth) {
                 if (text.empty() || text[0]!='[') throw std::invalid_argument("array index required");
