@@ -16,12 +16,12 @@ A C++17 compiler builds `build/oncc`. Once built, the executable needs only the 
 
 The [AArch64](src/core/arm64.cpp) and [x86-64](src/core/x86_64.cpp) encoders emit position-independent instructions. The launch function checks the buffer and callback, computes a PC-relative pointer to the embedded queue and tail-calls the transport. The queue stays in the same section, so the object needs no relocations. The [Mach-O](src/core/macho.cpp) and [ELF64](src/core/elf.cpp) writers serialize the headers, section tables and exported symbol directly.
 
-The default mode and `-c` produce a relocatable host object. Use `-S` for assembly. The default target follows the host. Cross targets are `arm64-macos`, `x86_64-macos`, `aarch64-linux` and `x86_64-linux`. Link the resulting object into a host application with its usual linker. The previous LLVM IR output option has been removed.
+Without `-o`, assembly listings go to `outputs/oncc/` and binary artifacts go to `build/operators/`. The default mode and `-c` produce a relocatable host object. Use `-S` for assembly. The default target follows the host. Cross targets are `arm64-macos`, `x86_64-macos`, `aarch64-linux` and `x86_64-linux`. Link the resulting object into a host application with its usual linker. The previous LLVM IR output option has been removed.
 
 ```sh
 make oncc-test
 build/oncc -c oncc/examples/projection.on -o build/projection.o
-build/oncc -S oncc/examples/projection.on -o build/projection.s
+build/oncc -S oncc/examples/projection.on -o outputs/oncc/projection.s
 build/oncc --target aarch64-linux -c oncc/examples/projection.on -o build/linux.o
 ```
 

@@ -12,7 +12,7 @@ All cases use the OpenNPU compiler. No evaluation board has been programmed. The
 
 ## FPGA RTL and job images
 
-`make fpga-rtl` produces `build/fpga/opennpu.sv` with the assembled monitor and the default profile. Select `opennpu_board` for the self-contained UART design or `opennpu_axi` for a 64-bit AXI memory controller. Both use a clocked scratchpad. `make oncc-fpga-test` builds a serial projection image at `build/projection.bin`, reads the output over TX and exercises the AXI master with independent address and data stalls. The image contains commands and input data. Physical FPGA configuration requires a separate bitstream.
+`make fpga-rtl` produces `outputs/fpga/opennpu.sv` with the assembled monitor and the default profile. Select `opennpu_board` for the self-contained UART design or `opennpu_axi` for a 64-bit AXI memory controller. Both use a clocked scratchpad. `make oncc-fpga-test` builds a serial projection image at `build/projection.bin`, reads the output over TX and exercises the AXI master with independent address and data stalls. The image contains commands and input data. Physical FPGA configuration requires a separate bitstream.
 
 ## Serial exchange
 

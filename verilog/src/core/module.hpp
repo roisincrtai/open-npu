@@ -11,7 +11,25 @@ struct Net {
     string kind;
 };
 
+// Preserve the parsed hardware alongside the simulator lowering. Synthesis
+// consumes the original operands and named connections, never generated C++.
+struct Write {
+    string guard, target, index, value;
+};
+struct Component {
+    string type;
+    std::map<string,string> ports;
+};
+struct Circuit {
+    string name;
+    std::map<string, Net> nets;
+    std::vector<std::pair<string,string>> equations;
+    std::vector<Write> writes;
+    std::map<string,Component> children;
+};
+
 class Module {
+    Circuit ir;
     bool native;
     string netref(const string& id) const {return native ? "s->"+id : "this->"+id;}
     string emit_native() const;
@@ -36,6 +54,7 @@ class Module {
 public:
     explicit Module(const string& path, bool native=false);
     string emit() const;
+    const Circuit& circuit() const { return ir; }
 };
 inline string mask(unsigned width) {
     return width == 64 ? "~0ull" : std::to_string((1ull << width)-1) + (width > 32 ? "ull" : "u");

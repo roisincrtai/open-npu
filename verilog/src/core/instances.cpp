@@ -17,6 +17,8 @@ void Module::instantiate(const string& type,const string& id,string ports_text) 
         string port=m[1], net=m[2];
         if (!child.count(port) || !nets.count(net) || !connected.insert(port).second)
             throw std::invalid_argument("bad connection "+id+"."+port+" to "+net);
+        ir.children[id].type=type;
+        ir.children[id].ports[port]=net;
         const auto& p=child.at(port);
         if (p.width!=nets.at(net).width || nets.at(net).depth)
             throw std::invalid_argument("port width mismatch "+id+"."+port);

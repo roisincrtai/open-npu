@@ -14,7 +14,7 @@ The compiler clones the module and rewrites [17 functional graph patterns](src/c
 
 ## Operator coverage
 
-Run `make operator-test` to compare each pattern with LibTorch and require nonzero device work. For PCI use `make -f driver/linux/guest.mk build/operator-chip`, then `build/operator-chip opennpu`. Run `make torch-coverage` for a per-family comparison in build/operator-coverage.tsv. LibTorch 2.9.1 on Apple silicon contains 613 generated ATen CUDA dispatch header families. Nine share names with graph patterns in this backend. This inventory counts file stems, excluding overload counts and composite decomposition. It does not establish parity with CUDA kernels, devices or data types. Other operations execute through LibTorch where a host kernel exists.
+Run `make operator-test` to compare each pattern with LibTorch and require nonzero device work. For PCI use `make -f driver/linux/guest.mk build/operator-chip`, then `build/operator-chip opennpu`. Run `make torch-coverage` for a per-family comparison in outputs/operator-coverage.tsv. LibTorch 2.9.1 on Apple silicon contains 613 generated ATen CUDA dispatch header families. Nine share names with graph patterns in this backend. This inventory counts file stems, excluding overload counts and composite decomposition. It does not establish parity with CUDA kernels, devices or data types. Other operations execute through LibTorch where a host kernel exists.
 
 ## Run a trusted model
 

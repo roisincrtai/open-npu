@@ -6,8 +6,9 @@ build/oncc: $(ONCC_SRC) $(wildcard oncc/src/core/*.hpp) driver/linux/include/que
 oncc-device: build/oncc
 	build/oncc --device-only oncc/examples/projection.on -o build/projection.queue
 oncc: oncc-device
+	mkdir -p outputs/oncc
 	PATH=/nonexistent build/oncc -c oncc/examples/projection.on -o build/projection.o
-	PATH=/nonexistent build/oncc -S oncc/examples/projection.on -o build/projection.s
+	PATH=/nonexistent build/oncc -S oncc/examples/projection.on -o outputs/oncc/projection.s
 oncc-test: oncc oncc-device-test oncc-native-test oncc-fpga-test $(DEVICE_DEPS)
 	$(CXX) $(CXXFLAGS) -std=c++17 -UNDEBUG $(INCLUDES) tests/oncc/launch.cpp build/projection.o $(DEVICE) $(RTL_SEARCH) -o build/oncc-test
 	build/oncc-test
@@ -29,10 +30,12 @@ verify: oncc-test
 oncc-native-test: oncc
 	PATH=/nonexistent build/oncc oncc/examples/projection.on -o build/default.o
 	cmp build/projection.o build/default.o
+	PATH=/nonexistent build/oncc oncc/examples/projection.on
+	cmp build/projection.o build/operators/projection.o
 	@set -e; for target in arm64-macos x86_64-macos aarch64-linux x86_64-linux; do \
 		PATH=/nonexistent build/oncc --target $$target -c oncc/examples/projection.on -o build/$$target.o; \
-		PATH=/nonexistent build/oncc --target $$target -S oncc/examples/projection.on -o build/$$target.s; \
-		grep -q 'Lcommands:' build/$$target.s; \
+		PATH=/nonexistent build/oncc --target $$target -S oncc/examples/projection.on -o outputs/oncc/$$target.s; \
+		grep -q 'Lcommands:' outputs/oncc/$$target.s; \
 	done
 	$(CXX) $(CXXFLAGS) -std=c++17 -UNDEBUG tests/oncc/objects.cpp -o build/object-test
 	build/object-test

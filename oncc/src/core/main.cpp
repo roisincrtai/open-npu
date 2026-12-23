@@ -46,7 +46,11 @@ int main(int argc,char** argv) try {
     if(!input) throw std::runtime_error("cannot open "+src);
     auto p=oncc::parse(input);
     namespace fs=std::filesystem;
-    if(out.empty()) out=fs::path(src).replace_extension(!image.empty()?".bin":device?".queue":mode=="-S"?".s":".o").string();
+    if(out.empty()) {
+        fs::path dir=mode=="-S"?"outputs/oncc":"build/operators";
+        fs::create_directories(dir);
+        out=(dir/fs::path(src).filename().replace_extension(!image.empty()?".bin":device?".queue":mode=="-S"?".s":".o")).string();
+    }
     if(fs::exists(out) && (fs::equivalent(out,src) || (!image.empty() && fs::equivalent(out,image))))
         throw std::invalid_argument("input and output must differ");
     oncc::Bytes bytes;

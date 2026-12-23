@@ -19,3 +19,5 @@
 /pytorch/backend/*/dist/
 __pycache__/
 *.pyc
+
+/outputs/

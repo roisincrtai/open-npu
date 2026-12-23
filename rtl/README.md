@@ -16,7 +16,9 @@ Start at [opennpu.sv](opennpu.sv). The chip accepts a complete descriptor on eac
 
 ## FPGA implementation
 
-Run `make fpga-rtl` to assemble the ROM and produce `build/fpga/opennpu.sv` locally. The source includes the default packed INT8 lane. Pick a top below. The FPGA tops tie `bram` high, selecting [four synchronous byte banks](fpga/scratch_bram.sv) with registered read data. Reads hold until the consuming engine advances. The direct host model ties it low for the combinational-read configuration. Keep this selector constant throughout operation.
+The [programmable logic fabric](fpga/fabric/) and [VPK180 GPIO example](fpga/vpk180/) are separate hardware targets. The [native C++ FPGA tools](../tools/fpga-compiler/README.md) generate and test configurations for this fabric. The chip package below contains the RTL sources for board integration.
+
+Run `make fpga-rtl` to assemble the ROM and produce `outputs/fpga/opennpu.sv` locally. The source includes the default packed INT8 lane. Pick a top below. The FPGA tops tie `bram` high, selecting [four synchronous byte banks](fpga/scratch_bram.sv) with registered read data. Reads hold until the consuming engine advances. The direct host model ties it low for the combinational-read configuration. Keep this selector constant throughout operation.
 
 - [opennpu_axi](fpga/opennpu_axi.sv) connects the external memory window to a [64-bit AXI4 master](fpga/axi_master.sv). Use one clock domain, a common reset and an external memory controller. Transfers have one beat, one outstanding address and independent AW and W handshakes. Read errors, missing RLAST and write errors fault the DMA.
 - [opennpu_board](fpga/opennpu_board.sv) runs from a 25 MHz clock, active-low reset and 115200 baud UART. The [staging memory](fpga/staging_ram.sv) is a single synchronous port shared between upload, the descriptor loader and DMA. The serial pins and status LEDs are the only other board signals.

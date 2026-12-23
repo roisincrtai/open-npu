@@ -108,8 +108,9 @@ RUNTIME_DEPS := oncc/src/core/lowering.hpp $(DEVICE_DEPS) $(RUNTIME) $(wildcard 
 build/transformer: tests/workloads/benchmarks/src/core/transformer.cpp $(RUNTIME_DEPS)
 	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $(INCLUDES) $< $(RUNTIME) $(DEVICE) $(RTL_SEARCH) -o $@
 transformer: build/transformer
-	build/transformer >build/transformer.txt
-	diff -u tests/verification/reference/vectors/transformer.txt build/transformer.txt
+	mkdir -p outputs
+	build/transformer >outputs/transformer.txt
+	diff -u tests/verification/reference/vectors/transformer.txt outputs/transformer.txt
 verify: transformer
 include tools/products/Makefile.inc
 
@@ -158,8 +159,9 @@ build/OpenNPU.icns: docs/brand/AppIcon.svg tools/workbench/Icon.swift
 build/models: tests/verification/src/core/models.cpp $(RUNTIME_DEPS)
 	$(CXX) $(CXXFLAGS) -std=c++17 $(INCLUDES) $< $(RUNTIME) $(DEVICE) $(RTL_SEARCH) -o $@
 models: build/models miira
-	build/models >build/models.txt
-	diff -u tests/verification/reference/vectors/models.txt build/models.txt
+	mkdir -p outputs
+	build/models >outputs/models.txt
+	diff -u tests/verification/reference/vectors/models.txt outputs/models.txt
 verify: models
 
 .PHONY: a100
@@ -272,8 +274,8 @@ fpga-eval: eval-vpk180 eval-agilex7 eval-haps200
 verify: fpga-eval
 
 .PHONY: fpga-rtl bram-test
-fpga-rtl: build/fpga/opennpu.sv
-build/fpga/opennpu.sv: rtl/files.f $(RTL)
+fpga-rtl: outputs/fpga/opennpu.sv
+outputs/fpga/opennpu.sv: rtl/files.f $(RTL)
 	mkdir -p $(@D)
 	cat $(RTL) > $@.tmp
 	mv $@.tmp $@
@@ -281,3 +283,5 @@ bram-test: build/chip.o tests/rtl/bram.cpp
 	$(CXX) $(CXXFLAGS) -std=c++17 -UNDEBUG -Ibuild tests/rtl/bram.cpp build/chip.o -o build/bram-test
 	build/bram-test
 fpga-eval: fpga-rtl bram-test
+
+include tools/fpga-compiler/Makefile.inc

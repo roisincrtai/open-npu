@@ -44,7 +44,8 @@ full-test: verify torch-test llm
 
 .PHONY: torch-coverage
 torch-coverage: build/torch-coverage
-	build/torch-coverage $(LIBTORCH)/include/ATen/ops build/operator-coverage.tsv
+	mkdir -p outputs
+	build/torch-coverage $(LIBTORCH)/include/ATen/ops outputs/operator-coverage.tsv
 build/torch-coverage: pytorch/tools/src/core/coverage.cpp $(TORCH_SRC)/registry.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -std=c++17 -I$(TORCH_SRC) $< -o $@

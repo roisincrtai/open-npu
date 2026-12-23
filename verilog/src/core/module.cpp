@@ -20,6 +20,8 @@ Module::Module(const string& path, bool object):native(object) {
         }
         if (phase != done) throw std::invalid_argument("incomplete module");
         if (library.count(name)) throw std::invalid_argument("duplicate module "+name);
+        ir.name=name;
+        ir.nets=nets;
         auto& ports_for_module=library[name];
         for (const auto& [id,net]:nets)
             if (net.kind.find(' ')!=string::npos) ports_for_module[id]=net;
@@ -32,6 +34,7 @@ void Module::assign(const string& target, const string& value) {
     const auto& net = nets.at(target);
     if (net.kind != "wire" && net.kind != "output wire")
         throw std::invalid_argument("invalid wire " + target);
+    ir.equations.emplace_back(target,value);
     comb.push_back(netref(target) + " = (" + expression(value) + ") & " + mask(net.width) + ";");
     driven.insert(target);
 }
@@ -74,6 +77,7 @@ void Module::parse(string line) {
         const auto& net=nets.at(id);
         if ((net.kind!="logic" && net.kind!="output logic") || !!net.depth != m[3].matched)
             throw std::invalid_argument("invalid clock target " + id);
+        ir.writes.push_back({m[1],id,m[3],m[4]});
         auto flag = "en"+suffix;
         sample.push_back("bool "+flag+" = "+expression(m[1])+";");
         string word=native?"uint64_t ":"auto ";
