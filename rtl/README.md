@@ -1,10 +1,10 @@
 # OpenNPU RTL
 
-Start at [opennpu.sv](opennpu.sv). The chip accepts a complete descriptor on each valid/ready handshake. The final beat seals the store and releases the compute core. The RV32 CPU controls issue and reads completion status. The independent tensor and vector datapaths operate on scratchpad data. All chip modules use a synchronous clock.
+Start at [opennpu.sv](opennpu.sv). The chip accepts a complete descriptor on each valid/ready handshake. The first accepted descriptor loads the issue registers directly. The final beat seals the store and releases the compute core. Each retirement reads the next row into those registers on the rising edge. The RV32 CPU controls issue and reads completion status. The independent tensor and vector datapaths operate on scratchpad data. All chip modules use a synchronous clock.
 
 | Hardware | Source |
 |---|---|
-| Command store and counters | [Chip](core/chip.sv), [bounds and overlap checks](control/descriptor_guard.sv), [queue](control/queue_control.sv) |
+| Command store and counters | [Chip](core/chip.sv), [clocked descriptor banks](control/command_bank.sv), [bounds and overlap checks](control/descriptor_guard.sv), [queue](control/queue_control.sv) |
 | Control | [RV32 CPU](control/rv32.sv), [sequencer](control/sequencer.sv) |
 | Tensor datapath | [Integration](core/npu_soc.sv), [array row](compute/array_row.sv), [MAC](compute/tensor_lane.sv), [add](compute/vector_lane.sv), [requantization](compute/requant.sv) |
 | Packed integer | [DOT engine](compute/packed_dot.sv), [seven build choices](compute/packed/) |

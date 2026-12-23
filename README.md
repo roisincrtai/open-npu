@@ -9,7 +9,7 @@ We launched this project to challenge the rise of an **AI oligarchy** dominated 
 
 Within a node, [open-link](simulator/open-link/README.md) connects up to 16 NPUs in a switchless full mesh with digital SerDes pairs. One PCIe [open-switch](simulator/open-switch/README.md) connects 2–8 nodes in a rack. The [hardware source map](rtl/README.md) covers the processor, arithmetic units and interconnect. FPGA and ASIC verification remain pending.
 
-[Read the technical report (PDF)](latex/techreport/OpenNPU.pdf)
+[Read the v3.0 technical report (PDF)](latex/techreport/OpenNPU.pdf) or see the [current FPGA implementation](rtl/README.md#fpga-implementation).
 
 The [non-commercial licenses](LICENSE.md) make this release source-available.
 
@@ -122,7 +122,7 @@ A proposed 208-cluster design with 2,048 BF16 fused multiply-add units per clust
 
 ## FPGA evaluation
 
-[Evaluation targets](tools/fpga-downloader/README.md) include AMD VPK180 for compute and direct links, Altera Agilex 7 M-Series for HBM2e integration, and Synopsys HAPS-200 for multi-FPGA partitioning. `make fpga-eval` runs their portable RTL tests. The [serial board top](rtl/fpga/opennpu_board.sv) loads commands and data, executes the queue and returns results through the UART. Physical adapters, mapping and board measurements remain pending.
+[Evaluation targets](tools/fpga-downloader/README.md) include AMD VPK180 for compute and direct links, Altera Agilex 7 M-Series for HBM2e integration, and Synopsys HAPS-200 for multi-FPGA partitioning. `make fpga-rtl` assembles the firmware ROM and packages the SystemVerilog in `build/fpga/opennpu.sv`. `make fpga-eval` exercises the portable [AXI master](rtl/fpga/opennpu_axi.sv), synchronous RAMs and serial interface. The [serial board top](rtl/fpga/opennpu_board.sv) loads commands and data, executes the queue and returns results through the UART. Physical adapters, mapping and board measurements remain pending.
 
 ## Separate tools and CLI
 

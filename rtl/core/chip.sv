@@ -32,23 +32,43 @@ module chip (
     wire append = accept_cmd && !bad_cmd;
     wire core_reset = reset || !sealed;
     wire [7:0] addr = count[7:0];
-    wire [7:0] head = index[7:0];
-    logic [31:0] bank_op [0:255];
-    wire [31:0] op = bank_op[head];
-    logic [31:0] bank_dst [0:255];
-    wire [31:0] dst = bank_dst[head];
-    logic [31:0] bank_a [0:255];
-    wire [31:0] a = bank_a[head];
-    logic [31:0] bank_b [0:255];
-    wire [31:0] b = bank_b[head];
-    logic [31:0] bank_m [0:255];
-    wire [31:0] m = bank_m[head];
-    logic [31:0] bank_n [0:255];
-    wire [31:0] n = bank_n[head];
-    logic [31:0] bank_k [0:255];
-    wire [31:0] k = bank_k[head];
-    logic [31:0] bank_shift [0:255];
-    wire [31:0] shift = bank_shift[head];
+    // Fetch the following row on the exact edge that retires its predecessor.
+    // The full-width comparison prevents a terminal wrap from 255 to zero.
+    wire step_row = !core_reset && done && index + 1 < count;
+    wire [7:0] next_row = index + 1;
+    wire [31:0] op, dst, a, b, m, n, k, shift;
+    command_bank bank_op (
+        .clk(clk), .append(append), .advance(step_row), .write_addr(addr),
+        .next_row(next_row), .field(cmd_op), .current(op)
+    );
+    command_bank bank_dst (
+        .clk(clk), .append(append), .advance(step_row), .write_addr(addr),
+        .next_row(next_row), .field(cmd_dst), .current(dst)
+    );
+    command_bank bank_a (
+        .clk(clk), .append(append), .advance(step_row), .write_addr(addr),
+        .next_row(next_row), .field(cmd_a), .current(a)
+    );
+    command_bank bank_b (
+        .clk(clk), .append(append), .advance(step_row), .write_addr(addr),
+        .next_row(next_row), .field(cmd_b), .current(b)
+    );
+    command_bank bank_m (
+        .clk(clk), .append(append), .advance(step_row), .write_addr(addr),
+        .next_row(next_row), .field(cmd_m), .current(m)
+    );
+    command_bank bank_n (
+        .clk(clk), .append(append), .advance(step_row), .write_addr(addr),
+        .next_row(next_row), .field(cmd_n), .current(n)
+    );
+    command_bank bank_k (
+        .clk(clk), .append(append), .advance(step_row), .write_addr(addr),
+        .next_row(next_row), .field(cmd_k), .current(k)
+    );
+    command_bank bank_shift (
+        .clk(clk), .append(append), .advance(step_row), .write_addr(addr),
+        .next_row(next_row), .field(cmd_shift), .current(shift)
+    );
     wire [4:0] scale = shift[4:0];
     wire complete;
     assign finished = sealed && complete;
@@ -95,14 +115,6 @@ module chip (
         .mac_step(mac_step), .state(state)
     );
     always_ff @(posedge clk) begin
-        if (append) bank_op[addr] <= cmd_op;
-        if (append) bank_dst[addr] <= cmd_dst;
-        if (append) bank_a[addr] <= cmd_a;
-        if (append) bank_b[addr] <= cmd_b;
-        if (append) bank_m[addr] <= cmd_m;
-        if (append) bank_n[addr] <= cmd_n;
-        if (append) bank_k[addr] <= cmd_k;
-        if (append) bank_shift[addr] <= cmd_shift;
         if (append) count <= count + 1;
         if (append && cmd_last) sealed <= 1;
         if (accept_cmd && bad_cmd) fault <= 1;

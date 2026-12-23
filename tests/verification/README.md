@@ -43,6 +43,19 @@ The [Linux captures](../../README.md#linux-end-to-end-results) show four-way PCI
 
 The rack has one PCIe open-switch with eight root partitions at maximum width. The tests cover all 14,336 cross-node routes, 86,016 malformed writes, seven competing ingress ports and 192 ordered transactions under backpressure. Intra-node tests cover 1,024 digital SerDes frames and 240 directed paths in a 16-chip mesh. A separate eight-process run used 960 direct pairs and routed 128 posted writes. This is transaction-level verification. The physical links and multiple independent guest roots remain unverified.
 
+## FPGA datapath checks
+
+The current FPGA build uses a registered [command bank](../../rtl/control/command_bank.sv), [scratchpad](../../rtl/fpga/scratch_bram.sv) and [serial staging RAM](../../rtl/fpga/staging_ram.sv). `make command-store` checks the DMA address of each retired entry through the last row of a full queue. The original v1.0 timing above applies to the earlier memory interface.
+
+| Target | Checked result |
+|---|---|
+| `make fpga` | 295 ticks per self-test, with a corrupted result between two successful runs |
+| `make pcie-test` | 119 ticks for the banked PCIe GEMM and correct signed DOT readback |
+| `make axi-test` | Fused projection in 224 ticks under the test's channel delays, plus rejected read, write and framing errors |
+| `make oncc-fpga-test` | The generated image reaches the board via UART and returns signed bytes 6 and −2 |
+
+These timings reflect the selected clocked designs and stimulus. Physical measurements are pending.
+
 ## Integrated chip tests
 
 `make release-test` runs the host suite, coverage inventory, native UI checks and PCI recovery on the visible, provisioned test VM. The [Linux training and inference suite](../pytorch/README.md) runs separately inside the guest. Use `sh simulator/src/Scriptable-MacVM/endpoint/hardware.sh tiny-2G dot8` there to check all six WDOT modes and packed INT8 on every slot.

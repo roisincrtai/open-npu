@@ -29,6 +29,7 @@ int main() {
     c.cmd_op=1;
     for(unsigned i=0;i<256;++i) {
         c.cmd_dst=i;
+        c.cmd_a=i;
         c.cmd_last=i==255;
         step();
     }
@@ -37,7 +38,13 @@ int main() {
     for(int i=0;i<10;++i) step();
     assert(!c.dma_bytes && c.stall_cycles && c.tick==10);
     c.host_ready=1;
-    for(int i=0;i<10000 && !c.finished;++i) step();
+    unsigned address=0;
+    for(int i=0;i<10000 && !c.finished;++i) {
+        rtl_chip_eval(&c);
+        if(c.read_host) {assert(c.host_addr==address);++address;}
+        step();
+    }
+    assert(address==256);
     assert(c.finished && c.index==256 && c.dma_bytes==256 && !c.fault && !c.mac_steps);
     unsigned cycles=c.tick;
     step();

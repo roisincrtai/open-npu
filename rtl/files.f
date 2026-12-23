@@ -1,5 +1,6 @@
 rtl/control/rv32.sv
 rtl/control/queue_control.sv
+rtl/control/command_bank.sv
 rtl/control/descriptor_guard.sv
 rtl/control/sequencer.sv
 rtl/control/cluster_dispatch.sv
