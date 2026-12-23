@@ -31,7 +31,7 @@ floats: build/floats
 	./build/floats
 verify: products
 
-build/npu-profile: tools/products/src/core/profile.cpp rtl/core/chip_profile.sv.in simulator/src/core/config.hpp simulator/src/core/hbm.hpp
+build/npu-profile: tools/products/src/core/profile.cpp rtl/core/chip_profile.sv.in rtl/fpga/core_instance.sv.in rtl/fpga/context_bank.sv.in simulator/src/core/config.hpp simulator/src/core/hbm.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -std=c++17 -Isimulator/src/core $< -o $@
 .PHONY: artifact artifact-test

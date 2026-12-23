@@ -1,0 +1,3 @@
+wire enable_$i = wr && context_id == $i;
+wire [7:0] read_$i;
+staging_ram image_$i (.clk(clk), .write_en(enable_$i), .addr(location), .data(wr_data), .q(read_$i));

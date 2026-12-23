@@ -15,11 +15,40 @@ The default top is [opennpu_board](../../rtl/fpga/opennpu_board.sv) with the com
 * `make fpga-synth` takes `FPGA_TOP`, `FPGA_DESIGN` (output name) and `FPGA_SOURCES` (ordered sources). The defaults build the serial chip in `outputs/fpga/opennpu_board/`. Check `run.status` before reusing a netlist.
 * `make fpga-native` takes `FPGA_FAMILY`, `FPGA_DB`, `FPGA_PINS`, `FPGA_NETLIST` and `FPGA_RUN`. Set them directly with a local database or use an [example profile](../../examples/fpga/). Profiles contain Make settings and optional data preparation. No package is selected by default. A pins file has one logical bit name and package pin per line. Use `clk` for the clock and indexed bit names such as `rx[0]` for other signals. Supply each port and pad once.
 * `make fpga-native-test` runs the physical flow and the [serial chip regression](../../tests/fpga/native.cpp). Use `fpga-native` for other top modules. `make fpga-chip-test` checks the default netlist before placement without downloading data.
-* The [ONNET reader](src/physical/read.cpp) validates drivers, topological order and LUT inputs. The [placer](src/physical/place.cpp) relaxes wire lengths with fixed memory and I/O anchors, then partitions available sites by capacity. The [router](src/physical/route.cpp) grows trees backwards from each sink, reroutes contested nets, and checks continuity and exclusive track ownership. The objective uses distance and congestion. Timing analysis remains open.
+* The [ONNET reader](src/physical/read.cpp) validates drivers, topological order and LUT inputs. The [placer](src/physical/place.cpp) relaxes wire lengths with fixed memory and I/O anchors, then partitions available sites by capacity. The [router](src/physical/route.cpp) grows trees backwards from each sink, reroutes contested nets, and checks continuity and exclusive track ownership. The objective uses distance and congestion. The timing command below evaluates a separate delay budget.
 * The [Series-7 mapper](src/targets/series7/map.cpp) packs single-consumer next-state LUTs with flip-flops. It divides memories across RAMB18E1 sites with high-address selection held on stalled reads. It uses one global clock, LVCMOS33 I/O and a subset of the available routing resources. It uses LUTs for arithmetic. Other device architectures require their own resource mapping and frame encoding.
-* The [image writer](src/targets/series7/image.cpp) encodes selected features, ECC, row padding and configuration packets. It reads the temporary binary back, compares all frame words and verifies packet CRCs. The mapper decodes each used routing selection and LUT from these frames before publishing `build/fpga/<run>.bin`. Run `build/onfpga-device verify-series7 DATABASE BINARY` to recheck packet integrity and device ID independently of the netlist.
+* The [image writer](src/targets/series7/image.cpp) encodes selected features, ECC, row padding and configuration packets. It reads the temporary binary back, compares all frame words and verifies packet CRCs. The [reader](src/targets/series7/extract.cpp) discovers pads, LUTs, registers, RAM ports and clock trees by tracing enabled switches backwards from sinks before publishing `build/fpga/<run>.bin`. Run `build/onfpga-device verify-series7 DATABASE BINARY` to recheck packet integrity and device ID independently of the netlist.
 
-The physical run writes `sites.place`, `wires.route`, `features.txt`, `configured.net` and `device.status` under `outputs/fpga/<run>/`. Require a successful exit and `verified` status. An interrupted or failed run can leave an older binary in place. The post-map test uses decoded LUT contents, checked route selections and the mapper’s register, RAM and port bindings. It compares all nine output bits with compiled RTL each cycle. This check cannot establish electrical behavior, clock limits, correct device startup or on-board operation.
+The physical run writes `sites.place`, `wires.route`, `features.txt`, `configured.net` and `device.status` under `outputs/fpga/<run>/`. Require a successful exit and `image-checked` status. An interrupted or failed run can leave an older binary in place. Synthesis invalidates the previous netlist on entry and the mapper rejects incomplete runs. Use distinct names for concurrent jobs.
+
+```sh
+build/onfpga-device decode-series7 outputs/device/a7 examples/fpga/nexys-video/board.pins \
+    build/fpga/nexys-video.bin > outputs/fpga/nexys-video/cold.net
+build/fpga/native-check outputs/fpga/nexys-video/cold.net
+```
+
+The standalone decoder takes no synthesis or placement output. It follows selected switches to a source, including default VCC connections on otherwise unselected IMUX inputs specified in the device data. It checks regional clock buffer enables, output slew configuration and RAM output initialization. It reuses the device database and packet parser. It recognizes the resource modes emitted by this mapper. Its digital checks cannot establish electrical behavior, device startup, full design-rule compliance or board operation.
+
+## Product and interface builds
+
+```sh
+make fpga-product FPGA_DESIGN=dual4 NPU_CORES=2 NPU_THREADS=2 NPU_PRECISION=4
+make fpga-native FPGA_PROFILE=examples/fpga/nexys-video/target.mk FPGA_DESIGN=dual4 FPGA_RUN=dual4_video
+make fpga-full-test
+```
+
+The [serial design](../../rtl/fpga/opennpu_board.sv) instantiates a full engine per core, private staging RAM per context and a shared [serial console](../../rtl/fpga/TRANSFER.md). Each engine executes one queue at a time. The hardware grows with the requested geometry and placement can exhaust the device. Core replication applies to the serial top. The other compute tops each integrate one engine. The packed precision selects DOT arithmetic. The MAC array stays INT8. Run `make fpga-interface-test` to compare the mapped device against compiled RTL without a device database. The [external-memory top](../../rtl/opennpu_device.sv) applies the configured decimal GB limit to AXI accesses. External PCIe enumeration and memory controllers remain board responsibilities.
+
+Use `FPGA_SYNTH_FLAGS=--scan` to fit a wide digital interface onto four pins. The [adapter](src/core/scan.cpp) shifts the input bits in `scan.ports` order with STEP low. One rising edge with STEP high captures the pre-edge output vector and advances the original circuit. Sample DOUT immediately after that edge. Shift out the remaining bits with STEP low. Supply a complete input vector before the next step. Registers and RAM enables hold between steps. This test interface requires a synchronous digital environment.
+
+## Routed timing scenarios
+
+```sh
+build/onfpga-device time-series7 outputs/device/a100 examples/fpga/nexys-a7/board.pins \
+    build/fpga/nexys-a7.bin tests/fpga/unit.delay
+```
+
+Supply integer picoseconds in the [budget format](../../tests/fpga/unit.delay). The test values give every LUT and programmable switch equal weight and have no association with a speed grade. The [analyzer](src/physical/timing.cpp) propagates earliest and latest arrivals through the decoded combinational graph. It includes configurable launch delay and setup and hold requirements for pads, RAM and flip-flops. It subtracts uncertainty from both slack values. Negative slack returns exit code 2. Invalid input returns 1. This model assumes an ideal shared clock, synchronous I/O and uniform switch delay. It omits wire length, fan-out effects, clock skew and asynchronous input analysis. Physical closure requires characterized delays and board constraints.
 
 ## Programmable fabric
 

@@ -49,7 +49,7 @@ make llm-data
 make -j4 full-test
 ```
 
-The setup target downloads standalone LibTorch for Apple silicon. On Linux set `LIBTORCH` to a native installation. The checkpoint target verifies the pinned TinyStories-1M weights. Both the local and guest runs generated the same three tokens as greedy CPU inference, in 39,158,459 device cycles each. This measures the accelerated operations only.
+The setup target downloads standalone LibTorch for Apple silicon. On Linux set `LIBTORCH` to a native installation. The checkpoint target verifies the pinned TinyStories-1M weights. The synchronous-memory RTL generated the same three tokens as greedy CPU inference in 64,236,471 device cycles on the host. This measures the accelerated operations only.
 
 ## Linux end-to-end results
 
@@ -67,9 +67,9 @@ On Linux, use `sudo opennpu-stats` for the [driver inventory](driver/linux/READM
 
 A 48 → 16 → 10 MLP trained for one epoch on 50,000 examples. Each of four devices completed 3,910 matrix submissions, including forward and gradient products. Linux reduced the gradients and updated the FP32 weights. Test accuracy on 10,000 images rose from **9.49% to 35.52%** and cross-entropy fell from **2.6051 to 1.8195**.
 
-![Four-device CIFAR-10 training and Linux driver counters before and after the epoch](docs/screenshots/linux-stats.png)
+![Four-device CIFAR-10 training and cumulative Linux driver counters](docs/screenshots/linux-stats.png)
 
-Device 0 handled 628 additional evaluation submissions. All four driver error counters stayed at zero.
+Device 0 handled 628 additional evaluation submissions. The cumulative counters include one deliberately rejected request per device from the recovery test.
 
 The CNN and tiny vision transformer each trained on 4,096 images and ran on 1,024 held-out images. Their forward and backward passes used LibTorch autograd with matrix operations on all four NPUs.
 
@@ -88,8 +88,8 @@ Each model split its linear projections by output column and attention by head a
 
 | Model | Logical products | PCI jobs | Aggregate RTL cycles | Logit cosine | INT8 / FP32 token IDs |
 |---|---:|---:|---:|---:|---|
-| GPT-2 124M | 337 | 3,000 | 392,990,592 | 0.999895 | 11 / 11 |
-| SmolLM 135M | 751 | 5,148 | 430,450,752 | 0.951718 | 17 / 1715 |
+| GPT-2 124M | 337 | 3,000 | 642,435,848 | 0.999895 | 11 / 11 |
+| SmolLM 135M | 751 | 5,148 | 703,056,672 | 0.951718 | 17 / 1715 |
 
 ![GPT-2 on four NPUs with 750 jobs per device](docs/screenshots/linux-gpt2.png)
 
@@ -114,11 +114,11 @@ A proposed 208-cluster design with 2,048 BF16 fused multiply-add units per clust
 
 | Workload | 7 nm at 0.8 GHz | 4 nm at 1.2 GHz |
 |---|---:|---:|
-| Four-device SGD, busiest slot | 20.87 ms | 13.91 ms |
-| GPT-2, single device | 490.94 ms | 327.29 ms |
-| SmolLM, single device | 537.28 ms | 358.18 ms |
-| GPT-2, four devices | 122.81 ms | 81.87 ms |
-| SmolLM, four devices | 134.60 ms | 89.73 ms |
+| Four-device SGD, busiest slot | 35.75 ms | 23.83 ms |
+| GPT-2, four devices | 200.76 ms | 133.84 ms |
+| SmolLM, four devices | 219.84 ms | 146.56 ms |
+
+The inference estimates sum the slowest shard at each synchronization point. The aggregate cycles above sum all four devices.
 
 ## FPGA evaluation
 
@@ -130,9 +130,11 @@ make FPGA_PROFILE=examples/fpga/nexys-video/target.mk fpga-native-test
 make FPGA_PROFILE=examples/fpga/nexys-a7/target.mk fpga-native-test
 ```
 
-The first run downloads pinned device data. Reports and netlists go to `outputs/fpga/` and binary images to `build/fpga/`. The tests check routing, frame integrity and cycle-by-cycle UART and LED behavior. Timing closure and physical programming remain pending. The separate `.onbits` format configures the [OpenNPU fabric](rtl/fpga/fabric/).
+The first run downloads pinned device data. Reports and netlists go to `outputs/fpga/` and binary images to `build/fpga/`. The tests reconstruct the configured gates and memories from each image and compare the UART and LED outputs to the RTL on every clock. Timing closure and physical programming remain pending. The separate `.onbits` format configures the [OpenNPU fabric](rtl/fpga/fabric/).
 
 [Evaluation targets](tools/fpga-downloader/README.md) include AMD VPK180 for compute and direct links, Altera Agilex 7 M-Series for HBM2e integration, and Synopsys HAPS-200 for multi-FPGA partitioning. `make fpga-rtl` assembles the firmware ROM and packages the SystemVerilog in `outputs/fpga/opennpu.sv`. `make fpga-eval` exercises the portable [AXI master](rtl/fpga/opennpu_axi.sv), synchronous RAMs and serial interface. The [serial board top](rtl/fpga/opennpu_board.sv) loads commands and data, executes the queue and returns results through the UART. Those platforms still require device backends, physical adapters and board measurements.
+
+Run `make fpga-device-suite` to exercise the UART designs and digital scan interfaces, including the [combined device](rtl/opennpu_device.sv). That top connects a relocatable PCIe transaction aperture, the compute engine, a 38-bit AXI4 address path and the peer port. `make fpga-precision-test` routes a complete compute image per packed format. `make fpga-full-test` combines both suites and rechecks every binary from disk. The [Linux path](simulator/src/Scriptable-MacVM/endpoint/README.md) uses Virtio queues in MacVM to drive the compiled [compute RTL](rtl/opennpu.sv). It exercises a different host interface. The [FPGA audit follow-up](docs/audits/fpga-follow-up.md) lists measured results and remaining hardware work.
 
 ## Separate tools and CLI
 

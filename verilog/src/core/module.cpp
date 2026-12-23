@@ -9,14 +9,36 @@ Module::Module(const string& path, bool object):native(object) {
     name = name.substr(0,name.find_last_of('.'));
     std::ifstream in(path);
     if (!in) throw std::runtime_error("cannot open " + path);
+    // Object-like macros persist across the ordered compilation unit.
+    static std::map<string,std::vector<string>> macros;
     unsigned number = 0;
     try {
         for (string line; getline(in,line);) {
             ++number;
             line = line.substr(0, line.find("//"));
             auto start = line.find_first_not_of(" \t\r");
-            if (start != string::npos)
-                source(line.substr(start, line.find_last_not_of(" \t\r") - start + 1));
+            if(start==string::npos) continue;
+            line=line.substr(start,line.find_last_not_of(" \t\r")-start+1);
+            if(line.rfind("`define ",0)==0) {
+                std::istringstream definition(line.substr(8));
+                string key;
+                if(!(definition>>key) || !std::regex_match(key,std::regex("[A-Za-z_]\\w*")))
+                    throw std::invalid_argument("invalid macro");
+                auto& body=macros[key];
+                body.clear();
+                getline(definition,line);
+                for(;;) {
+                    bool more=!line.empty() && line.back()=='\\';
+                    if(more) line.pop_back();
+                    if(line.find_first_not_of(" \t\r")!=string::npos) body.push_back(line);
+                    if(!more) break;
+                    if(!getline(in,line)) throw std::invalid_argument("unterminated macro");
+                    ++number;
+                }
+            } else if(line.front()=='`') {
+                if(!macros.count(line.substr(1))) throw std::invalid_argument("undefined macro "+line);
+                for(auto& text:macros.at(line.substr(1))) source(text);
+            } else source(line);
         }
         if (phase != done) throw std::invalid_argument("incomplete module");
         if (library.count(name)) throw std::invalid_argument("duplicate module "+name);

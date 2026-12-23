@@ -6,6 +6,7 @@ For the chip use `make firmware compile`. The `--native` backend lowers the asse
 
 Supported subset for trusted repository sources only
 
+- Object-like `` `define `` directives persist across ordered files. A trailing backslash continues the definition. Invoke the macro on a line by itself. The product generator uses this subset to instantiate independent serial engines and staging memories.
 - One module per file. ANSI port lists may share a line. Use a separate line per clocked statement. Unsigned scalar and packed nets up to 64 bits. Unpacked zero-based register arrays with checked indexing.
 - Declare inputs and outputs first. List combinational wires in dependency order. Use constant bit selects, unsigned arithmetic, comparisons, shifts within width, and conditional expressions. Use explicit 32-bit intermediates and 64-bit literals for extended products. Parenthesize mixed expressions with C++ precedence in mind.
 - One positive-edge block with guarded nonblocking writes. Compile children before parents. Connect named ports to same-width nets. Evaluation repeats until forward references stabilize. It fails on nonconvergence after a bound derived from the number of combinational statements. Use acyclic combinational logic. No timing delays, X/Z propagation, arbitrary language support, synthesis or device mapping.

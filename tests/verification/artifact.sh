@@ -11,12 +11,12 @@ build() {
 }
 build
 base=$binary
-"$base" --probe | grep 'cycles=97$'
+"$base" --probe | grep 'cycles=117$'
 export NPU_CORES=2 NPU_THREADS=2 NPU_PRECISION=1.58 NPU_MW=250
 if "$base" --probe; then exit 1; fi
 build
 test "$binary" != "$base"
-"$binary" --probe | grep 'packed=1.58' | awk -F'cycles=' 'NF==2 && $2>97{ok=1} END{exit !ok}'
+"$binary" --probe | grep 'packed=1.58' | awk -F'cycles=' 'NF==2 && $2>117{ok=1} END{exit !ok}'
 for width in 1 3 4 16 32; do
     export NPU_PRECISION=$width
     build

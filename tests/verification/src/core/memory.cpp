@@ -15,7 +15,7 @@ int main() {
         m.at(0)=2; m.at(1)=3;
         npu::Device chip;
         chip.run({{1,0,0,0,2},{3,4,0,1,1,1,1},{2,0,4,0,4}},m);
-        assert(m.at(0)==6 && m.at(3)==0 && chip.cycles==97);
+        assert(m.at(0)==6 && m.at(3)==0 && chip.cycles==117);
         m.window(0,4); assert(m.at(3)==42);
         assert(m.allocated()==8192);
         reject([&]{m.window(m.capacity-3,4);});

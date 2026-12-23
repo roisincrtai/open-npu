@@ -13,7 +13,6 @@ struct Mapping {
     std::map<Id,vector<Id>> loads;
     vector<Id> clocks;
     vector<Tree::Step> switches;
-    vector<fpga::Bank> physical_banks;
     struct Lut {Id tile;string key;};
     vector<Lut> luts;
     std::map<Id,Id> packed;
@@ -163,19 +162,12 @@ struct Mapping {
                         sink(p[1+j],pin("ADDRARDADDR"+to_string(j+3)));
                         sink(p[a+2+j],pin("ADDRBWRADDR"+to_string(j+3)));
                     }
-                    fpga::Bank block{11,std::min(w-byte,8u),{},{p[0]}};
-                    for(unsigned j=0;j<11;++j) block.ports.push_back(j<a?p[1+j]:1);
-                    block.ports.push_back(wr);
-                    for(unsigned j=0;j<11;++j) block.ports.push_back(j<a?p[2+a+j]:1);
                     for(unsigned j=0;j<8 && byte+j<w;++j) {
-                        block.ports.push_back(p[2*a+2+byte+j]);
                         sink(p[2*a+2+byte+j],pin("DIBDI"+to_string(j)));
                         Id id=g.source("ram_q");
                         drive(id,pin("DOADO"+to_string(j)));
                         result[byte+j].push_back(id);
-                        block.q.push_back(id);
                     }
-                    physical_banks.push_back(block);
                 }
             }
             for(unsigned j=0;j<w;++j) {
@@ -245,9 +237,6 @@ struct Mapping {
             placement<<(cell.ff?"ff ":"lut ")<<d.tiles[t].name<<" "<<slot<<" "<<cell.id<<" "<<std::hex<<cell.truth<<std::dec<<"\n";
         }
     }
-    // Recover each active truth table from its assigned configuration bits.
-    // The verified route graph supplies connectivity and the resource map
-    // supplies the physical RAM ports. Preserve the package port ordering.
     void verify_routes() const {
         // Decode the input selection at every used programmable destination.
         // Fail if a second enabled arc could drive the same track.
@@ -274,7 +263,7 @@ struct Mapping {
         }
         std::cerr<<switches.size()<<" programmed routing selections verified\n";
     }
-    void recover(const string& out) {
+    void verify_luts() const {
         for(unsigned i=0;i<luts.size();++i) {
             auto& site=luts[i];
             auto& cell=circuit.cells[i];
@@ -288,15 +277,7 @@ struct Mapping {
                 value|=uint64_t((word>>(coord%32))&1)<<b;
             }
             if(value!=cell.truth) throw runtime_error("LUT verification failed");
-            if(!cell.ff) g.nodes[cell.id].truth=value;
-            else if(packed.count(cell.id)) g.nodes[packed.at(cell.id)].truth=value;
         }
-        g.banks=physical_banks;
-        g.outputs.resize(g.labels.size());
-        std::ofstream file(out+"/configured.net");
-        file.exceptions(std::ios::badbit|std::ios::failbit);
-        file<<g.dump();
-        file.close();
     }
     void wire(const string& out) {
         vector<Tree> nets;
@@ -330,6 +311,15 @@ void implement(Device& d,fpga::Netlist& g,const string& constraints,const string
     m.io(constraints);m.memories();m.logic();m.clock_tree();m.wire(out);
     d.image(binary,out);
     m.verify_routes();
-    m.recover(out);
+    m.verify_luts();
+    // Decode physical connectivity using the configuration read from disk.
+    // The logical mapper is deliberately outside the decoder's API.
+    auto decoded=extract(d,constraints);
+    if(decoded.state.size()!=g.state.size() || decoded.inputs.size()!=g.inputs.size() ||
+       decoded.labels.size()!=g.labels.size()) throw runtime_error("decoded resource count mismatch");
+    std::ofstream file(out+"/configured.net");
+    file.exceptions(std::ios::badbit|std::ios::failbit);
+    file<<decoded.dump();
+    file.close();
 }
 }

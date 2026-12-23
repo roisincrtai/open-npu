@@ -42,7 +42,7 @@ int main() try {
         socket.receive(result);
         assert(bool(result.status)!=good);
         if(!good) { assert(!result.image_bytes); continue; }
-        assert(result.image_bytes==4 && result.cycles==97);
+        assert(result.image_bytes==4 && result.cycles==117);
         socket.bytes(image.data(),4,false);
         assert(image==npu::Image({6,0,0,0}));
         std::cout<<"PASS socket product="<<actual.product<<" model="<<actual.model

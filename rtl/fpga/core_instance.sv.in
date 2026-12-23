@@ -1,0 +1,5 @@
+wire select_$i = core_id == $i;
+wire start_$i = run && select_$i;
+wire write_$i = host_write && select_$i;
+wire [7:0] status_$i, result_$i;
+serial_core engine_$i (.clk(clk), .reset(reset), .run(start_$i), .host_write(write_$i), .context_id(context_$i), .host_addr(host_addr), .host_data(host_data), .host_q(result_$i), .led(status_$i));

@@ -1,7 +1,7 @@
 // Clocked PCI compute top. The host can stall the interface but cannot
 // advance the profile clock or override the programmed issue duty cycle.
 module chip (
-    input wire clk, reset, host_ready, bram,
+    input wire clk, reset, host_ready,
     input wire peer_can_send, peer_has_data,
     input wire [7:0] peer_in,
     output wire peer_push, peer_pop,
@@ -105,7 +105,7 @@ module chip (
     assign peer_push = dma_out && sending;
     assign peer_pop = dma_in && receiving;
     npu_soc soc (
-        .bram(bram),
+
         .clk(clk), .reset(core_reset), .ready(ready), .count(count),
         .op(operation), .dst(target), .a(source), .b(b),
         .m(m), .n(n), .k(k), .scale(scale),

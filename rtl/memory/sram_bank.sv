@@ -6,17 +6,22 @@ module sram_bank (
     input wire [12:0] addr,
     input wire [3:0] mask,
     input wire [31:0] data,
-    output logic [31:0] q
+    output wire [31:0] q
 );
     logic [7:0] lane0 [0:8191];
     logic [7:0] lane1 [0:8191];
     logic [7:0] lane2 [0:8191];
     logic [7:0] lane3 [0:8191];
+    logic [7:0] q0, q1, q2, q3;
+    assign q = q0 | (q1 << 8) | (q2 << 16) | (q3 << 24);
     always_ff @(posedge clk) begin
         if (mask[0]) lane0[addr] <= data[7:0];
         if (mask[1]) lane1[addr] <= data[15:8];
         if (mask[2]) lane2[addr] <= data[23:16];
         if (mask[3]) lane3[addr] <= data[31:24];
-        if (read_en) q <= lane0[addr] | (lane1[addr] << 8) | (lane2[addr] << 16) | (lane3[addr] << 24);
+        if (read_en) q0 <= lane0[addr];
+        if (read_en) q1 <= lane1[addr];
+        if (read_en) q2 <= lane2[addr];
+        if (read_en) q3 <= lane3[addr];
     end
 endmodule

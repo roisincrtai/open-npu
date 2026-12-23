@@ -54,8 +54,8 @@ module opennpu_pcie (
     wire dma_pending, dma_writing;
     wire [31:0] dma_length;
     wire host_ready = !clear && (!dma_pending || valid_beat);
-    wire use_bram = 1;
-    opennpu die (.bram(use_bram),
+
+    opennpu die (
         .clk(clk), .reset(clear), .host_ready(host_ready), .cmd_valid(admit),
         .dma_pending(dma_pending), .dma_writing(dma_writing), .dma_length(dma_length),
         .cmd_last(last), .cmd_op(op), .cmd_dst(dst), .cmd_a(a),

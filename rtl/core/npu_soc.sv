@@ -2,7 +2,7 @@
 module npu_soc (
     input wire clk,
     input wire reset,
-    input wire ready, bram,
+    input wire ready,
     input wire [31:0] count,
     input wire [31:0] op,
     input wire [31:0] dst,
@@ -105,30 +105,16 @@ module npu_soc (
     wire [16:0] waddr = is_wide ? wide_write[16:0] : is_dot ? dot_write[16:0] : write_addr[16:0];
     wire put_word = is_wide ? wide_put : is_dot ? dot_put : write_word;
     wire [31:0] value;
-    // The FPGA tops tie bram high. An operand is consumed only after
-    // synchronous RAM has returned it. HOLD covers external backpressure.
+    // Hold each operand until both RAM and the consumer accept it.
     wire tensor_read = (tensor_state == 1 && op == 2) || tensor_state == 3 || tensor_state >= 6;
     wire need = is_dot ? (phase == 1 || phase == 2) : is_wide ? (wide_phase >= 1 && wide_phase <= 4) : tensor_read;
-    wire fetch = bram && need;
     wire valid;
-    assign advance = ready && (!fetch || valid);
-    wire [31:0] ram_word, direct_word;
-    wire [7:0] ram_byte, direct_byte;
-    wire sync_word = bram && put_word;
-    wire sync_byte = bram && write_byte;
-    wire async_word = !bram && put_word;
-    wire async_byte = !bram && write_byte;
+    assign advance = ready && (!need || valid);
     scratch_bram block_ram (
-        .clk(clk), .reset(reset), .request(fetch), .accept(advance),
+        .clk(clk), .reset(reset), .request(need), .accept(advance),
         .raddr(raddr), .waddr(waddr), .value(value),
-        .put_word(sync_word), .put_byte(sync_byte), .valid(valid),
-        .word_out(ram_word), .byte_out(ram_byte)
-    );
-    assign word_out = bram ? ram_word : direct_word;
-    assign byte_out = bram ? ram_byte : direct_byte;
-    scratch local_ram (
-        .clk(clk), .raddr(raddr), .waddr(waddr), .value(value),
-        .put_word(async_word), .put_byte(async_byte), .word_out(direct_word), .byte_out(direct_byte)
+        .put_word(put_word), .put_byte(write_byte), .valid(valid),
+        .word_out(word_out), .byte_out(byte_out)
     );
     wire [7:0] data = padded ? 0 : byte_out;
     wire [2:0] column = lane[2:0];

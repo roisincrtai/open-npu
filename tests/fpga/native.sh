@@ -15,8 +15,14 @@ reject() {
     fi
     grep -F "$expected" "$dir/rejected.log" || { cat "$dir/rejected.log"; exit 1; }
 }
-test "$(cat "$dir/device.status")" = verified
+test "$(cat "$dir/device.status")" = image-checked
 device "verify-$family" "$db" "$image"
+device "decode-$family" "$db" "$pins" "$image" > "$dir/cold.net"
+cmp "$dir/cold.net" "$dir/configured.net"
+if grep -q '^reset_n\[0\] ' "$pins"; then
+    awk '$1=="clk" {$1="reset_n[0]"; print; next} $1=="reset_n[0]" {$1="clk"} {print}' "$pins" >"$dir/swapped.pins"
+    reject 'wrong clock input' "decode-$family" "$db" "$dir/swapped.pins" "$image"
+fi
 # Always flip one bit, even when the frame already contains nonzero data.
 flip() {
     cp "$image" "$bad"

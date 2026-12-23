@@ -32,8 +32,8 @@ module evaluation (
     wire [15:0] sent, consumed;
     wire [3:0] state;
     wire ready, busy, done, launch, store, load, mac_step;
-    wire use_bram = 1;
-    opennpu die (.bram(use_bram),
+
+    opennpu die (
         .clk(clk), .reset(reset), .host_ready(permit), .cmd_valid(cmd_valid),
         .dma_pending(pending), .dma_writing(writing), .dma_length(length),
         .cmd_last(cmd_last), .cmd_op(cmd_op), .cmd_dst(cmd_dst), .cmd_a(cmd_a),

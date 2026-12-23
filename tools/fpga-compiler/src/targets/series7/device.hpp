@@ -1,6 +1,7 @@
 #pragma once
 #include "graph.hpp"
 #include "netlist.hpp"
+#include "timing.hpp"
 #include <array>
 #include <unordered_map>
 namespace series7 {
@@ -11,6 +12,7 @@ struct Type {
     std::map<string,vector<int>> bits;
     struct Pip {Id dst,src;string key;};
     vector<Pip> switches;
+    vector<string> default_high;
     Id wire(const string& n) {return pins.emplace(n,pins.size()).first->second;}
 };
 struct Tile {
@@ -40,5 +42,6 @@ struct Device {
     void apply(Id feature);
     void verify(const string& file,bool compare=true);
 };
+fpga::Netlist extract(const Device&,const string& constraints,Timing* timing=nullptr);
 void implement(Device&,fpga::Netlist&,const string& constraints,const string& out,const string& binary);
 }

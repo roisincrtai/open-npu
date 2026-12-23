@@ -30,7 +30,6 @@ static void scratch() {
 
 static void wide(unsigned mode,uint64_t one,uint64_t two) {
     rtl_opennpu d{};
-    d.bram=1;
     auto eval=[&]{rtl_opennpu_eval(&d);};
     auto clock=[&]{eval();rtl_opennpu_edge(&d);eval();};
     d.reset=1;clock();d.reset=0;

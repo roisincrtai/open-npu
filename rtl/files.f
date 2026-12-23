@@ -33,6 +33,7 @@ rtl/switch/rack_switch.sv
 rtl/core/npu_soc.sv
 rtl/core/chip.sv
 rtl/opennpu.sv
+rtl/fpga/serial_bus.sv
 rtl/fpga/fpga_uart.sv
 rtl/pcie/request.sv
 rtl/pcie/completion.sv
@@ -41,8 +42,11 @@ rtl/memory/sram_bank.sv
 rtl/memory/burst_channel.sv
 rtl/pcie/endpoint.sv
 rtl/fpga/command_loader.sv
+rtl/fpga/serial_core.sv
 rtl/fpga/opennpu_board.sv
 rtl/memory/external_dma.sv
 rtl/fpga/evaluation.sv
 rtl/fpga/axi_master.sv
 rtl/fpga/opennpu_axi.sv
+rtl/pcie/device_control.sv
+rtl/opennpu_device.sv

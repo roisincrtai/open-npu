@@ -30,9 +30,9 @@ build/latency/chip.h: $(RTL) build/npu-vlog
 	(echo 'lw x0, 4(x0)'; cat firmware/src/core/monitor.S) | build/npu-as >$(@D)/monitor.sv
 	build/npu-vlog --native $(@D)/monitor.sv $(filter-out build/monitor.sv,$(RTL)) >$@
 build/mutation/check build/latency/check: build/%/check: build/%/chip.o tests/verification/src/core/mutation.cpp $(TORCH_DIR)/src/core/bridge.cpp oncc/src/core/lowering.hpp pytorch/backend/opennpu/src/core/transport.hpp pytorch/backend/opennpu-sim/src/core/transport.hpp $(RTL_CORE)
-	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 -I$(@D) $(INCLUDES) $(filter %.cpp %.o,$^) -DEXPECTED=$(if $(filter mutation,$*),-6,6) -DCYCLES=$(if $(filter mutation,$*),97,98) -o $@
+	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 -I$(@D) $(INCLUDES) $(filter %.cpp %.o,$^) -DEXPECTED=$(if $(filter mutation,$*),-6,6) -DCYCLES=$(if $(filter mutation,$*),117,118) -o $@
 build/baseline: tests/verification/src/core/mutation.cpp build/libopennpu.so
-	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $^ $(RTL_SEARCH) -DEXPECTED=6 -DCYCLES=97 -o $@
+	$(CXX) $(CXXFLAGS) -UNDEBUG -std=c++17 $^ $(RTL_SEARCH) -DEXPECTED=6 -DCYCLES=117 -o $@
 mutation: build/baseline build/mutation/check build/latency/check
 	build/baseline
 	build/mutation/check

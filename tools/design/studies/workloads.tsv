@@ -1,11 +1,13 @@
-# Measured compiled RTL device cycles. Four-way SGD uses the busiest slot.
-GEMM-64x128x128 344201
-TinyStories-3-steps 39158459
-CIFAR-10-single-SGD 52964570
-CIFAR-10-four-SGD 16694148
-GPT-2-one-step 392751482
-SmolLM-135M-one-step 429820032
+# Synchronous scratchpad. Training uses the busiest slot for one epoch.
+TinyStories-3-steps 64236471
+CIFAR-10-four-SGD 28598116
 
 # Sum of maximum per-operation shard cycles. Independent jobs within a barrier.
-GPT-2-four-way 98248230
-SmolLM-four-way 107677488
+GPT-2-four-way 160609550
+SmolLM-four-way 175869648
+
+# Earlier memory interface. Kept for historical comparisons only.
+legacy-GEMM-64x128x128 344201
+legacy-CIFAR-10-single-SGD 52964570
+legacy-GPT-2-one-step 392751482
+legacy-SmolLM-135M-one-step 429820032

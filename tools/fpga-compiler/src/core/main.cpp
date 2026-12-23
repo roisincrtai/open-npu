@@ -21,6 +21,7 @@ template<class Data> void save(const fs::path& path,const Data& data) {
 int main(int argc,char** argv) try {
     string top,profile,stage,name;
     unsigned k=0;
+    bool serial=false;
     std::vector<string> files;
     for(int i=1;i<argc;++i) {
         string arg=argv[i];
@@ -29,12 +30,13 @@ int main(int argc,char** argv) try {
             return argv[i];
         };
         if(arg=="--help") {
-            std::cout<<"onfpga synth|place|route|bitstream --top MODULE [--name RUN] "
+            std::cout<<"onfpga synth|place|route|bitstream --top MODULE [--name RUN] [--scan] "
                         "[--lut 3|4|5|6] [--fabric PROFILE] SOURCES...\n"
                         "onfpga fabric|unpack --fabric PROFILE --name RUN\n";
             return 0;
         }
         if(i==1) stage=arg;
+        else if(arg=="--scan") serial=true;
         else if(arg=="--top") top=value();
         else if(arg=="--name") name=value();
         else if(arg=="--fabric") profile=value();
@@ -80,8 +82,11 @@ int main(int argc,char** argv) try {
     if(!k) k=6;
     // Invalidate a previous run before publishing any new stage under this name.
     save(status,string("incomplete\n"));
+    // Never leave the last successful netlist selectable after a failed rebuild.
+    save(out/"logic.net",string("INCOMPLETE\n"));
     auto complete=[&](){save(status,stage+" "+top+"\n");return 0;};
     auto g=synthesize(files,top,k);
+    if(serial) save(out/"scan.ports",scan(g));
     save(out/"logic.net",g.dump());
     save(out/"mapped.sv",portable(g,top));
     std::cout<<top<<" LUT"<<k<<"="<<g.order().size()<<" FF="<<g.state.size()

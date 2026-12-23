@@ -20,5 +20,13 @@ int main() {
             "x stage (\n.a(a),\n.y(first)\n);\nassign second=first; assign y=second; endmodule");
     try {compile("module top(input [7:0] a,output y); x cell0 (.a(a), .y(y)); endmodule");assert(false);}
     catch(const std::exception& e){assert(std::string(e.what()).find("width mismatch")!=std::string::npos);}
+    for(std::string bad:{"`UNDEFINED", "`define 2bad", "`define BAD \\"}) {
+        try {compile(bad);assert(false);}
+        catch(const std::exception& e){assert(std::string(e.what()).find("macro")!=std::string::npos);}
+    }
+    compile("module defs(input wire a,output wire y); assign y=a; endmodule\n"
+            "`define CONNECT \\\n wire t = a; \\\n assign y = t;\n");
+    auto expanded=compile("module expanded(input wire a,output wire y);\n`CONNECT\nendmodule");
+    assert(expanded.find("struct expanded")!=std::string::npos);
     std::cout<<"PASS Verilog compiler diagnostics and external ANSI syntax\n";
 }

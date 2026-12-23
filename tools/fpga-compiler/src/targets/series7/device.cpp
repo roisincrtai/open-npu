@@ -18,6 +18,8 @@ static void read_type(Type& t,const string& dir) {
             string dst=key.substr(0,dot),src=key.substr(dot+1);
             if(kind=="ppips_") {
                 row>>item;
+                if(item=="default" && src=="VCC_WIRE" && begins(dst,"IMUX"))
+                    t.default_high.push_back(dst);
                 if(item=="always") t.switches.push_back({t.wire(dst),t.wire(src),{}});
                 continue;
             }

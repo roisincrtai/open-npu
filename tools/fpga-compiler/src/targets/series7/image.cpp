@@ -121,62 +121,58 @@ void Device::verify(const string& file,bool compare) {
         Id expected=i==8?0xbb:i==9?0x11220044:i==12?sync:~0u;
         if(read_word(in)!=expected) throw runtime_error("invalid sync sequence");
     }
-    Id crc=0,addr=none;
-    bool part=false,armed=false,payload=false,start=false,done=false;
-    unsigned checks=0,trailer=0;
-    while(in.peek()!=EOF) {
-        auto op=read_word(in);
-        if(op==noop) {if(done) ++trailer;continue;}
-        if(done || (op&0xf8000000)!=type1) throw runtime_error("invalid packet");
-        Id reg=(op>>13)&0x3fff;
-        if(reg==fdri) {
-            auto bulk=read_word(in);
-            if(!armed || !part || payload || (op&2047) || (bulk&0xf8000000)!=type2 || addr!=frames.begin()->first)
-                throw runtime_error("invalid FDRI sequence");
-            auto it=frames.begin();
-            unsigned pad=0,count=bulk&0x7ffffff;
-            if(count%101) throw runtime_error("incomplete frame");
-            while(count) {
-                Frame data{};
-                for(auto& v:data) {v=read_word(in);crc=update(crc,fdri,v);}
-                if(pad) {
-                    if(data!=Frame{}) throw runtime_error("bad row padding");
-                    --pad;
-                } else {
-                    if(it==frames.end() || ecc(data)!=(data[50]&8191))
-                        throw runtime_error("invalid frame or ECC");
-                    if(compare && data!=it->second)
-                        throw runtime_error("frame readback mismatch");
-                    it->second=data;
-                    auto row=it->first>>17;
-                    ++it;
-                    if(it==frames.end() || (it->first>>17)!=row) pad=2;
-                }
-                count-=101;
-            }
-            if(it!=frames.end() || pad) throw runtime_error("missing frames");
-            payload=true;
-        } else {
-            if((op&2047)!=1) throw runtime_error("bad register count");
-            Id v=read_word(in);
-            if(reg==0) {
-                if(v!=crc || !payload) throw runtime_error("packet CRC mismatch");
-                ++checks;
-            }
-            crc=reg==cmd && v==7?0:update(crc,reg,v);
-            if(reg==id) {
-                if(part || v!=idcode) throw runtime_error("invalid part ID");
-                part=true;
-            }
-            if(reg==far) addr=v;
-            if(reg==cmd && v==1) armed=true;
-            if(reg==cmd && v==5) start=payload && checks==1;
-            if(reg==cmd && v==13) {
-                if(!start || checks!=2) throw runtime_error("premature DESYNC");
-                done=true;
-            }
+    // Accept only this backend's exact packet grammar, including the
+    // unprotected writes before RCRC and every post-DESYNC idle.
+    Id crc=0;
+    auto expect=[&](Id word) {
+        if(read_word(in)!=word) throw runtime_error("unexpected configuration word");
+    };
+    auto idle=[&](unsigned n) {while(n--) expect(noop);};
+    auto reg=[&](Id index,Id value) {
+        expect(type1|(index<<13)|1);
+        Id actual=read_word(in);
+        if(actual!=value) {
+            if(index==id) throw runtime_error("invalid part ID");
+            if(index==0) throw runtime_error("packet CRC mismatch");
+            throw runtime_error("unexpected configuration register "+to_string(index));
         }
+        crc=(index==cmd && value==7)?0:update(crc,index,value);
+    };
+    idle(1);
+    reg(16,0);reg(cmd,0);idle(1);reg(cmd,7);idle(2);
+    reg(17,0);reg(9,0x02003fe5);reg(14,0);reg(id,idcode);
+    reg(cmd,9);idle(1);reg(6,0x401);reg(5,0x501);
+    reg(6,0);reg(24,0);idle(8);
+    reg(far,frames.begin()->first);reg(cmd,1);idle(1);
+    expect(type1|(fdri<<13));
+    Id header=read_word(in);
+    if((header&0xf8000000)!=type2) throw runtime_error("invalid bulk frame header");
+    unsigned count=header&0x7ffffff;
+    auto frame=[&]() {
+        Frame data{};
+        if(count<101) throw runtime_error("missing frames");
+        for(auto& word:data) {
+            word=read_word(in);
+            crc=update(crc,fdri,word);
+        }
+        count-=101;
+        return data;
+    };
+    for(auto it=frames.begin();it!=frames.end();) {
+        auto data=frame();
+        if(ecc(data)!=(data[50]&8191)) throw runtime_error("invalid frame ECC");
+        if(compare && data!=it->second) throw runtime_error("frame readback mismatch");
+        it->second=data;
+        auto row=it->first>>17;
+        ++it;
+        if(it==frames.end() || (it->first>>17)!=row)
+            if(frame()!=Frame{} || frame()!=Frame{}) throw runtime_error("bad row padding");
     }
-    if(!done || checks!=2 || trailer!=32) throw runtime_error("missing startup sequence");
+    if(count) throw runtime_error("excess payload");
+    reg(0,crc);idle(2);
+    reg(cmd,10);idle(1);reg(cmd,3);idle(100);
+    reg(cmd,5);idle(1);reg(0,crc);idle(2);
+    reg(cmd,13);idle(32);
+    if(in.peek()!=EOF) throw runtime_error("trailing data");
 }
 }

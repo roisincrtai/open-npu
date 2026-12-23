@@ -41,6 +41,7 @@ struct Netlist {
     string dump() const;
 };
 Netlist synthesize(const std::vector<string>& files,const string& top,unsigned arity);
+string scan(Netlist&);
 string portable(const Netlist&,const string&);
 using Arrays=std::map<string,unsigned>;
 using Resolve=std::function<Bits(const string&)>;
